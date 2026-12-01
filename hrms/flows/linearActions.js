@@ -1090,8 +1090,10 @@ module.exports = {
     // Start the two requests a week apart; employeeApplies shifts each past any holiday / existing
     // request / out-of-pattern date and returns the date it actually booked, which we then use to
     // find the request rows.
-    let dayApprove = L.futureWeekdayISO(14);
-    let dayReject = L.futureWeekdayISO(21);
+    // Start well clear of the on-behalf Medical leave (offset 14) so the first date is not an instant
+    // collision; employeeApplies still shifts each past any holiday / existing request / out-of-pattern.
+    let dayApprove = L.futureWeekdayISO(4);
+    let dayReject = L.futureWeekdayISO(8);
     let before, after, doReject = false;
     await withUser(browser, testInfo, creds, async ep => {
       before = await L.myBalance(ep, 'Casual Leave');

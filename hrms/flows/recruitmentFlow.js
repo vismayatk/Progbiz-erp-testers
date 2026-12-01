@@ -247,8 +247,13 @@ async function scheduleInterview(page, rec) {
       && /^\s*Amit Kumar Shaji \[progbiz0017\]/.test(e.innerText || '') && (e.innerText || '').length < 60).length);
   expect(added, 'Amit should be listed as an added interviewer').toBeGreaterThan(0);
 
-  await form.locator('button, a').filter({ hasText: /^\s*Schedule Interview\s*$/ }).last().click();
-  await expect(page.getByText('Book a round against an active job opening').first(), 'the schedule form should close on success').toBeHidden({ timeout: 20000 });
+  // With a scorecard the form shows a loader while the criteria load, which keeps the submit button
+  // disabled; clicking then does nothing and the form never closes. Wait for it to settle first.
+  await form.locator('.spinner-border:visible, [class*="spinner" i]:visible').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+  const submit = form.locator('button, a').filter({ hasText: /^\s*Schedule Interview\s*$/ }).last();
+  await expect(submit, 'the Schedule Interview button should enable once the form is ready').toBeEnabled({ timeout: 20000 });
+  await submit.click();
+  await expect(page.getByText('Book a round against an active job opening').first(), 'the schedule form should close on success').toBeHidden({ timeout: 30000 });
   await expect.poll(async () => rowOn(page, fk, 'interview-schedules', /Schedule Interview/i, rec.roundName),
     { timeout: 60000, intervals: [10000], message: `the interview list should show ${rec.candidateName} as Scheduled` })
     .toMatch(/Scheduled/);

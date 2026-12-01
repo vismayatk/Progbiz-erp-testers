@@ -1092,25 +1092,34 @@ module.exports = {
     // find the request rows.
     let dayApprove = L.futureWeekdayISO(14);
     let dayReject = L.futureWeekdayISO(21);
-    let before, after;
+    let before, after, doReject = false;
     await withUser(browser, testInfo, creds, async ep => {
       before = await L.myBalance(ep, 'Casual Leave');
-      expect(before.available, `${emp.display} should have at least 2 Casual Leave days to apply for`).toBeGreaterThanOrEqual(2);
+      // A new employee's auto-assigned pattern grants a pro-rata opening balance that shrinks late in
+      // the year — need ≥1 day to apply at all, and the reject half only when a 2nd day is available.
+      expect(before.available, `${emp.display} should have at least 1 Casual Leave day to apply for`).toBeGreaterThanOrEqual(1);
+      doReject = before.available >= 2;
       dayApprove = await L.employeeApplies(ep, { type: 'Casual Leave', reason: reasonApprove, day: dayApprove });
       expect((await L.myRequestRow(ep, dayApprove)).text, 'request #1 shows Pending').toMatch(/Casual Leave.*Pending/i);
-      dayReject = await L.employeeApplies(ep, { type: 'Casual Leave', reason: reasonReject, day: dayReject });
-      expect((await L.myRequestRow(ep, dayReject)).text, 'request #2 shows Pending').toMatch(/Casual Leave.*Pending/i);
+      if (doReject) {
+        dayReject = await L.employeeApplies(ep, { type: 'Casual Leave', reason: reasonReject, day: dayReject });
+        expect((await L.myRequestRow(ep, dayReject)).text, 'request #2 shows Pending').toMatch(/Casual Leave.*Pending/i);
+      }
     });
-    log(`${emp.display} applied for two leaves — ${dayApprove} (to approve) and ${dayReject} (to reject); Casual ${before.available} available`);
+    log(doReject
+      ? `${emp.display} applied for two leaves — ${dayApprove} (to approve) and ${dayReject} (to reject); Casual ${before.available} available`
+      : `${emp.display} applied for one leave — ${dayApprove} (to approve); only ${before.available} Casual day available, so the reject half is skipped this run`);
 
     await L.managerApproves(page, emp.first, reasonApprove);
     log(`Amit APPROVED ${dayApprove} on Leave Approval`);
-    await L.managerRejects(page, emp.first, reasonReject);
-    log(`Amit REJECTED ${dayReject} on Leave Approval`);
+    if (doReject) {
+      await L.managerRejects(page, emp.first, reasonReject);
+      log(`Amit REJECTED ${dayReject} on Leave Approval`);
+    }
 
     await withUser(browser, testInfo, creds, async ep => {
       expect((await L.myRequestRow(ep, dayApprove)).text, 'the employee sees request #1 Approved').toMatch(/Casual Leave.*Approved/i);
-      expect((await L.myRequestRow(ep, dayReject)).text, 'the employee sees request #2 Rejected').toMatch(/Casual Leave.*Reject/i);
+      if (doReject) expect((await L.myRequestRow(ep, dayReject)).text, 'the employee sees request #2 Rejected').toMatch(/Casual Leave.*Reject/i);
       after = await L.myBalance(ep, 'Casual Leave');
       // Only the approved day consumes balance; the rejected day is released.
       expect(after.available, `Casual available ${before.available} → ${before.available - 1} (only the approved day counts)`).toBe(before.available - 1);

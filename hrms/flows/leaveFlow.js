@@ -178,17 +178,21 @@ async function employeeApplies(page, { type, reason, day }) {
   const nextWeekday = iso => { const dt = new Date(`${iso}T00:00:00`); do { dt.setDate(dt.getDate() + 1); } while (dt.getDay() === 0 || dt.getDay() === 6); return dt.toISOString().slice(0, 10); };
   const submitBtn = page.locator('button').filter({ hasText: /^\s*Apply\s*$/ }).first();
 
+  const readPolicy = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ').match(/Policy check.{0,180}/)?.[0] || '';
+  // The policy check is ASYNC and lags under full-run load; a fixed wait raced it and mis-read Apply
+  // as disabled on every date. Treat a verdict as SETTLED only once it clearly checks out or blocks.
+  const settled = pol => /Everything checks out|holiday|already have|no active leave pattern|insufficient|not enough|exceed|not eligible/i.test(pol);
   let used = day;
   for (let tries = 0; tries < 20; tries++) {
     await fk.setInput(startField(), used, 'Start Date');
     await fk.setInput(endField(), used, 'End Date');
-    await page.waitForTimeout(2500);   // the policy check runs once the dates are picked
-    const policy = (await page.locator('body').innerText()).replace(/\s+/g, ' ').match(/Policy check.{0,180}/)?.[0] || '';
+    let policy = '';
+    for (let w = 0; w < 12 && !settled(policy); w++) { await page.waitForTimeout(1000); policy = await readPolicy(); }   // wait for the verdict to settle
     // A balance/eligibility block is a REAL failure — never paper over it by shifting dates.
     expect(policy, 'the policy check should not block the request for a balance/eligibility reason')
       .not.toMatch(/insufficient|not enough|exceed|no (?:casual|medical|leave)\s*balance|not eligible/i);
-    if (!(await submitBtn.isDisabled().catch(() => true))) break;   // Apply enabled → bookable date
-    // Disabled: shift only for a recognised date rule; otherwise surface the reason.
+    if (/Everything checks out/i.test(policy) && !(await submitBtn.isDisabled().catch(() => true))) break;   // bookable date
+    // Blocked: shift only for a recognised date rule; otherwise surface the reason.
     if (!/holiday|already have|no active leave pattern|weekend|working day|notice/i.test(policy) && tries > 6) {
       throw new Error(`Apply stayed disabled with no shiftable date reason: "${policy}"`);
     }

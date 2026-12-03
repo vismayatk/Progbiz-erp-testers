@@ -65,13 +65,22 @@ class HrmsLoginPage {
         await this.usernameInput.fill(username);
         await this.passwordInput.fill(password);
         await this.submitBtn.click();
-        await this.page.waitForFunction(() => !window.location.href.includes('/login'), { timeout: 30000 });
+        // The server can take a while to process the sign-in and redirect when it is under load/slow;
+        // wait generously (was 30 s — too short on a degraded tenant) before treating it as a failure.
+        await this.page.waitForFunction(() => !window.location.href.includes('/login'), { timeout: 90000 });
         console.log(`  ✅ Logged in — URL: ${this.page.url()}`);
         return;
       } catch (e) {
         lastErr = e;
-        console.log(`  ⏳ Login attempt ${attempt} failed — retrying`);
-        await this.page.waitForTimeout(3000);
+        // If the app rejected the credentials or LOCKED the account, stop immediately — retrying only
+        // deepens a lockout. Surface the exact reason so it is obvious (e.g. a locked approver account).
+        const msg = (await this.page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+        const reason = (msg.match(/\b(locked|invalid|incorrect|wrong|disabled|not found|too many attempts)\b[^.]{0,50}/i) || [])[0];
+        if (reason && /\/login/i.test(this.page.url())) {
+          throw new Error(`login for "${username}" was refused — the page says: "${reason.trim()}". (If "locked", an admin must unlock the account; avoid repeated failed logins.)`);
+        }
+        console.log(`  ⏳ Login attempt ${attempt} failed — waiting before retry`);
+        await this.page.waitForTimeout(8000);   // let a slow/degraded tenant recover between attempts
       }
     }
     throw lastErr;

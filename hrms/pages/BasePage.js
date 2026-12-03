@@ -55,6 +55,20 @@ class BasePage {
     }
   }
 
+  /**
+   * Navigate to `route` and wait for an OBSERVABLE ready condition (no fixed sleeps).
+   * `ready` is a locator that only exists once the page has rendered (heading, grid, form).
+   * Fails with a clear message when the session bounced to /login.
+   * @param {import('@playwright/test').Locator} ready
+   * @param {string} [route]
+   */
+  async openAndWaitFor(ready, route = this.route) {
+    const { expect } = require('@playwright/test');
+    await this.page.goto(`${this.baseUrl}/${route.replace(/^\//, '')}`, { waitUntil: 'domcontentloaded' });
+    await expect(this.page, `not authenticated — bounced to /login while opening /${route}`).not.toHaveURL(/\/login/i);
+    await expect(ready, `/${route} should finish rendering`).toBeVisible();
+  }
+
   /** Wait for network-idle plus any "Loading…" placeholder to clear. */
   async waitReady() {
     await this.page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});

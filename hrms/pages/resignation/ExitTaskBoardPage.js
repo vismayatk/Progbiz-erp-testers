@@ -30,9 +30,22 @@ class ExitTaskBoardPage extends BasePage {
   }
 
   async open(guid) {
-    await this.goto(`exit-tasks/${guid}`);
+    // Cold renders on a degraded tenant sometimes come up as an empty shell — retry the navigation
+    // a few times until the content region is actually visible, rather than failing on one load.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await this.goto(`exit-tasks/${guid}`);
+      if (await this.main.isVisible().catch(() => false)) break;
+      await this.page.waitForTimeout(2000);
+    }
     await expect(this.main, 'the exit task board should render').toBeVisible({ timeout: 30000 });
-    await this.page.waitForTimeout(1000);
+    // The board hydrates its rows asynchronously AFTER the shell renders. Wait for the data to
+    // compose — either a task row or the "N / M settled" summary — so an immediate settleAll() does
+    // not read an empty grid and give up. (Tenant can be slow; be patient.)
+    await Promise.race([
+      this.gridRows.first().waitFor({ state: 'visible', timeout: 30000 }).catch(() => {}),
+      this.main.getByText(/\d\s*\/\s*\d\s*settled|No tasks|no checklist|Mandatory open/i).first().waitFor({ state: 'visible', timeout: 30000 }).catch(() => {}),
+    ]);
+    await this.page.waitForTimeout(1200);
   }
 
   rows() { return this.gridRows.filter({ hasText: /\S/ }); }
@@ -80,12 +93,25 @@ class ExitTaskBoardPage extends BasePage {
 
   /**
    * Complete (or waive, if no Complete) EVERY still-open item — F&F "Mark completed" is gated on all
-   * clearance being settled, not just the mandatory ones. Returns how many it settled. Re-reads the
-   * grid each pass since settling re-renders rows.
+   * clearance being settled, not just the mandatory ones. Returns how many ACTUALLY settled.
+   *
+   * Each action is VERIFIED: after Complete/Waive we re-read the row and only count it if it flipped
+   * to Completed/Waived/Not-Applicable. An item whose action is a no-op (seen on this tenant: HR
+   * "Complete on behalf"/"Waive" confirm but the item stays Pending with no error) is recorded as
+   * "stuck" and not retried — otherwise the old logic re-clicked the same row every pass and
+   * over-reported clicks as settlements. Returns { settled, stuck, total } via `.settled` count and
+   * logs stuck titles so a clearance-settlement defect is visible rather than hidden.
    */
   async settleAll() {
     let settled = 0;
-    for (let pass = 0; pass < 12; pass++) {
+    const stuck = new Set();
+    // The grid can still be hydrating when we arrive — wait (up to ~30 s) for at least one row
+    // before deciding there is nothing to settle, so a slow board is not mistaken for an empty one.
+    for (let w = 0; w < 15; w++) {
+      if (await this.rows().count().catch(() => 0)) break;
+      await this.page.waitForTimeout(2000);
+    }
+    for (let pass = 0; pass < 20; pass++) {
       const rows = this.rows();
       const n = await rows.count();
       let actedThisPass = false;
@@ -93,21 +119,29 @@ class ExitTaskBoardPage extends BasePage {
         const row = rows.nth(i);
         const txt = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ');
         if (/completed|waived|not applicable/i.test(txt)) continue;
+        const key = txt.slice(0, 60);
+        if (stuck.has(key)) continue;                      // already tried and it would not settle
         const comp = row.locator('button, a.btn, [title]').filter({ hasText: /^\s*complete\s*$|complete/i }).first();
         const waive = row.locator('button, a.btn, [title]').filter({ hasText: /waive/i }).first();
         const act = (await comp.count()) ? comp : (await waive.count() ? waive : null);
-        if (!act) continue;
+        if (!act) { stuck.add(key); continue; }
         const isWaive = !(await comp.count());
         await act.click().catch(() => {});
         await this.page.waitForTimeout(600);
         // Complete/Waive opens a confirm MODAL (not swal) — confirm it (with a reason for Waive).
         await confirmAction(this.page, isWaive ? /waive|confirm|yes|proceed/i : /complete|confirm|yes|proceed/i, { reason: isWaive ? 'Waived by automation test' : undefined });
-        await this.page.waitForTimeout(800);
-        settled++; actedThisPass = true;
+        await this.page.waitForTimeout(1000);
+        // VERIFY the item actually settled — re-read the row by its title. If it is still open, the
+        // action was a no-op (app-side); mark it stuck so we neither retry nor miscount it.
+        const after = (await this.rowByTitle(key.split('  ')[0].trim() || key).innerText().catch(() => '')).replace(/\s+/g, ' ');
+        if (/completed|waived|not applicable/i.test(after)) settled++;
+        else stuck.add(key);
+        actedThisPass = true;
         break;   // grid re-rendered — restart the pass
       }
       if (!actedThisPass) break;
     }
+    if (stuck.size) console.log(`  ⚠ ${stuck.size} clearance item(s) would not settle (HR action is a no-op on this tenant) — F&F/close will stay gated`);
     return settled;
   }
 

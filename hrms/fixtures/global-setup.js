@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('@playwright/test');
 const { HrmsLoginPage } = require('../pages/HrmsLoginPage');
+const { LAUNCH_ARGS } = require('./window');
 
 module.exports = async () => {
   const authDir = path.join(__dirname, '..', '.auth');
@@ -16,7 +17,9 @@ module.exports = async () => {
   const statePath = path.join(authDir, 'state.json');
 
   // Always hidden — it only signs in and saves the session; the visible browser is the test itself.
-  const browser = await chromium.launch({ headless: true });
+  // --disable-http2 (LAUNCH_ARGS): the tenant's HTTP/2 can stall the SPA download, so force HTTP/1.1
+  // or this very sign-in times out and the whole suite fails before any test runs.
+  const browser = await chromium.launch({ headless: true, args: LAUNCH_ARGS });
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   const page = await ctx.newPage();
 

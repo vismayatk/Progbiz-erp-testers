@@ -1332,9 +1332,13 @@ module.exports = {
     let essSubmitted = false;
     if (browser && testInfo) {
       try {
-        const status = await reFlow.essSubmit(browser, testInfo, emp, data.essResignation());
+        // Request LWD = today (immediate resignation). The Confirmed LWD follows the employee's
+        // REQUESTED date, so this makes the last working day "reached" and lets the exit close in the
+        // same run; the default 40-day proposed LWD would leave it correctly gated on the notice period.
+        const essSpec = { ...data.essResignation(), proposedLwd: data.futureWeekdayISO(0) };
+        const status = await reFlow.essSubmit(browser, testInfo, emp, essSpec);
         essSubmitted = true;
-        log(`${emp.display} submitted a self-service resignation via ESS — "${String(status).slice(0, 80)}"`);
+        log(`${emp.display} submitted a self-service resignation via ESS (LWD today) — "${String(status).slice(0, 80)}"`);
         guid = await list.openDetailByCode(emp.code);   // resolve the new record's guid for amit
       } catch (e) {
         log(`ESS self-submit unavailable (${String(e.message).split('\n')[0].slice(0, 90)}) — falling back to HR-initiated exit`);

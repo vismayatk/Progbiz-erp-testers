@@ -136,6 +136,20 @@ class ExitTaskBoardPage extends BasePage {
       if (await this.rows().count().catch(() => 0)) break;
       await this.page.waitForTimeout(2000);
     }
+    // Count rows that are NOT yet settled. VERIFY by watching this count DROP — robust to the fact that
+    // a settled row RE-RENDERS with a "Completed on behalf of …" note prepended, which breaks any
+    // match-by-old-row-text check (that false-negative made settleAll return 0 even though the item
+    // actually settled, logging a phantom "would not settle").
+    const openCount = async () => {
+      const rows = this.rows();
+      const n = await rows.count();
+      let open = 0;
+      for (let i = 0; i < n; i++) {
+        const t = (await rows.nth(i).innerText().catch(() => '')).replace(/\s+/g, ' ');
+        if (!/completed|waived|not applicable/i.test(t)) open++;
+      }
+      return open;
+    };
     for (let pass = 0; pass < 20; pass++) {
       const rows = this.rows();
       const n = await rows.count();
@@ -144,35 +158,33 @@ class ExitTaskBoardPage extends BasePage {
         const row = rows.nth(i);
         const txt = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ');
         if (/completed|waived|not applicable/i.test(txt)) continue;
-        const key = txt.slice(0, 60);
+        const key = txt.slice(0, 80);
         if (stuck.has(key)) continue;                      // already tried and it would not settle
         const comp = row.locator('button, a.btn, [title]').filter({ hasText: /^\s*complete\s*$|complete/i }).first();
         const waive = row.locator('button, a.btn, [title]').filter({ hasText: /waive/i }).first();
         const act = (await comp.count()) ? comp : (await waive.count() ? waive : null);
         if (!act) { stuck.add(key); continue; }
         const isWaive = !(await comp.count());
+        const before = await openCount();
         await act.click().catch(() => {});
         await this.page.waitForTimeout(600);
-        // Complete/Waive opens a confirm MODAL (not swal) — confirm it (with a reason for Waive).
+        // Row action -> SweetAlert2 confirm -> native window.prompt for a reason (handled by
+        // _armDialogs). Confirm the popup; the prompt is auto-accepted; then the item settles async.
         await confirmAction(this.page, isWaive ? /waive|confirm|yes|proceed/i : /complete|confirm|yes|proceed/i, { reason: isWaive ? 'Waived by automation test' : undefined });
-        // The modal confirm triggers a native window.prompt (handled by _armDialogs) then an async
-        // settle request. VERIFY the item actually settled — re-read the row by its title, polling a
-        // few seconds so a slow round-trip is not miscounted as a no-op. Only mark it stuck if it is
-        // still open after the grace period.
-        const titleKey = key.split('  ')[0].trim() || key;
-        let flipped = false;
-        for (let v = 0; v < 6; v++) {
+        // VERIFY the open-row count dropped (poll a few seconds for a slow round-trip). Only if it does
+        // NOT drop is the item genuinely stuck.
+        let dropped = false;
+        for (let v = 0; v < 8; v++) {
           await this.page.waitForTimeout(1000);
-          const after = (await this.rowByTitle(titleKey).innerText().catch(() => '')).replace(/\s+/g, ' ');
-          if (/completed|waived|not applicable/i.test(after)) { flipped = true; break; }
+          if ((await openCount()) < before) { dropped = true; break; }
         }
-        if (flipped) settled++; else stuck.add(key);
+        if (dropped) settled++; else stuck.add(key);
         actedThisPass = true;
         break;   // grid re-rendered — restart the pass
       }
       if (!actedThisPass) break;
     }
-    if (stuck.size) console.log(`  ⚠ ${stuck.size} clearance item(s) would not settle (HR action is a no-op on this tenant) — F&F/close will stay gated`);
+    if (stuck.size) console.log(`  ⚠ ${stuck.size} clearance item(s) would not settle after Complete/Waive — F&F/close will stay gated`);
     return settled;
   }
 

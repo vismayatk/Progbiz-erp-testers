@@ -25,7 +25,19 @@ class EssResignationPage extends BasePage {
   }
 
   async open() {
-    await this.goto();
+    // The ESS SPA can be slow to compose on a degraded tenant — retry the navigation and wait for an
+    // OBSERVABLE ready signal (the heading, the Submit button, or an in-progress status) rather than
+    // failing on a single 30 s heading assertion, which would wrongly abandon the employee's submit.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await this.goto();
+      const ready = await Promise.race([
+        this.pageTitle.filter({ hasText: /Resignation/i }).first().waitFor({ state: 'visible', timeout: 60000 }).then(() => true, () => false),
+        this.submitBtn.waitFor({ state: 'visible', timeout: 60000 }).then(() => true, () => false),
+        this.main.getByText(/Reason for Leaving|Submit Resignation|on\s*notice|pending|withdraw/i).first().waitFor({ state: 'visible', timeout: 60000 }).then(() => true, () => false),
+      ]);
+      if (ready) { await this.page.waitForTimeout(800); return; }
+      await this.page.waitForTimeout(2000);
+    }
     await expect(this.pageTitle, 'ESS Resignation heading').toContainText(/Resignation/i, { timeout: 30000 });
   }
 
@@ -37,7 +49,7 @@ class EssResignationPage extends BasePage {
   /** Submit a self-service resignation; assert the app confirms and shows an in-progress state. */
   async submit(spec) {
     await this.open();
-    await expect(this.submitBtn, 'the Submit Resignation button (no exit should be in progress yet)').toBeVisible({ timeout: 15000 });
+    await expect(this.submitBtn, 'the Submit Resignation button (no exit should be in progress yet)').toBeVisible({ timeout: 30000 });
     await this.fk.setSelect(this.reasonSelect, spec.reason, 'Reason', { loose: true });
     if (spec.proposedLwd && await this.lwdInput.count()) await this.lwdInput.fill(spec.proposedLwd).catch(() => {});
     if (spec.remarks && await this.remarks.count()) await this.remarks.fill(spec.remarks).catch(() => {});

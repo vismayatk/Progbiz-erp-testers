@@ -57,6 +57,16 @@ class ResignationDetailPage extends BasePage {
     return !(await b.isDisabled().catch(() => true));
   }
 
+  /**
+   * Is an Approve control addressed to the current admin AT ALL — present even if still DISABLED
+   * (the final approval is gated on a recorded "Proceed with Exit" retention outcome, so Approve
+   * renders disabled until retention is recorded). Distinguishes "amit is the approver, pending a
+   * pre-step" from "this exit never routed an approval to amit".
+   */
+  async hasApproveControl() {
+    return waitVisible(this.btn(/^\s*Approve\s*$/i), 8000);
+  }
+
   /** The open confirm dialog (Bootstrap modal OR SweetAlert). */
   confirmDialog() { return this.page.locator('.modal.show:visible, .swal2-popup:visible, [role="dialog"]:visible').first(); }
 
@@ -144,9 +154,23 @@ class ResignationDetailPage extends BasePage {
     const scope = save.locator('xpath=ancestor::*[.//input[@type="date"] or .//select or .//textarea][1]');
     const root = (await scope.count()) ? scope : this.main;
     if (confirmedLwd) {
-      // the Confirmed LWD date field — enabled, not the (disabled) retention date
-      const lwd = root.locator('input[type="date"]:not([disabled]):not(#retention-date)').first();
-      if (await lwd.count()) { await lwd.fill(confirmedLwd); await lwd.evaluate(e => e.blur()).catch(() => {}); await this.page.waitForTimeout(300); }
+      // Target the Confirmed LWD field by its LABEL (the first date input after a "Confirmed …"
+      // label), not merely the first date on the card — otherwise another date (e.g. retention or a
+      // notice field) gets the value and the real Confirmed LWD stays blank, keeping the exit gated
+      // on "last working day not reached". Fall back to the first enabled non-retention date input.
+      let lwd = this.main.locator('xpath=//label[contains(translate(., "CONFIRMED", "confirmed"), "confirmed")]/following::input[@type="date"][1]').first();
+      if (!(await lwd.count())) lwd = root.locator('input[type="date"]:not([disabled]):not(#retention-date)').first();
+      // Only write if the field is actually present AND editable — post-approval the Confirmed LWD can
+      // be read-only until "Edit HR Review" exposes it, and filling a read-only input otherwise hangs
+      // the whole step for 30 s. Use a bounded fill (JS-set as a fallback) so a stuck field fails fast
+      // rather than stalling; the value is applied via input/change so Blazor's binding persists it.
+      if (await lwd.count() && await lwd.isEditable().catch(() => false)) {
+        await lwd.fill(confirmedLwd, { timeout: 8000 }).catch(async () => {
+          await lwd.evaluate((e, v) => { e.value = v; }, confirmedLwd).catch(() => {});
+        });
+        await lwd.evaluate(e => { e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur && e.blur(); }).catch(() => {});
+        await this.page.waitForTimeout(400);
+      }
     }
     if (noticeTreatment) {
       const nt = root.locator('select').filter({ has: this.page.locator('option', { hasText: /Served Fully/i }) }).first();
@@ -166,25 +190,48 @@ class ResignationDetailPage extends BasePage {
   }
 
   // ── Retention / Rehire (FR-34, FR-35) ──────────────────────────────────────────
+  /** The Retention Discussion card (scoped by its Date field) — avoids leaking onto other cards. */
+  retentionCard() { return this.page.locator('.card:has(#retention-date), form:has(#retention-date)').first(); }
+
   /**
-   * Record the Retention Discussion (card: #retention-conducted, #retention-date, Outcome select
-   * [Retain / Proceed with Exit / Hold decision], Participants, Summary, "Save Retention"). The
-   * FINAL approval of a resignation is gated on a "Proceed with Exit" outcome, so this must run
-   * before the last approve. Outcome "Retain" would instead CLOSE the exit as Retained.
+   * Tick at least one Participant in the Retention Discussion. Participants* is a REQUIRED custom
+   * multi-select: a readonly #retention-participants input that opens a scrollable list of people,
+   * each a form-switch (input id `retention-participants-switch-<id>`). Save Retention stays DISABLED
+   * until Date + Outcome + ≥1 Participant are set, so this must succeed. Returns true if one ticked.
    */
-  async recordRetention({ outcome = 'Proceed with Exit', date, participants = 'Reporting Manager, HR', summary = 'Proceeding with the exit (automation test).' } = {}) {
-    const conducted = this.page.locator('#retention-conducted');
-    if (await conducted.count() && !(await conducted.isChecked().catch(() => false))) { await conducted.click({ force: true }).catch(() => {}); await this.page.waitForTimeout(500); }
-    if (date) { const d = this.page.locator('#retention-date'); if (await d.count()) await d.fill(date).catch(() => {}); }
+  async _pickRetentionParticipant() {
+    const input = this.page.locator('#retention-participants');
+    if (!(await input.count())) return false;
+    await input.click({ force: true });                      // open the switch-list panel
+    await this.page.waitForTimeout(900);
+    const cb = this.page.locator('input[id^="retention-participants-switch-"]').first();
+    if (!(await cb.count())) return false;
+    await cb.check({ force: true }).catch(async () => { await cb.click({ force: true }).catch(() => {}); });
+    await this.page.waitForTimeout(400);
+    // close the panel so its overlay doesn't sit over Save Retention
+    await this.retentionCard().locator('.card-title, label').filter({ hasText: /Retention Discussion|Outcome/i }).first().click().catch(() => {});
+    await this.page.waitForTimeout(400);
+    return true;
+  }
+
+  /**
+   * Record the Retention Discussion (card: #retention-date [locked to the submission date..today],
+   * Outcome select [Retain / Proceed with Exit / Hold decision], Participants* multi-select, Summary,
+   * "Save Retention"). The FINAL approval of a resignation is gated on a "Proceed with Exit" outcome,
+   * so this must run — and SUCCEED — before the last approve. Outcome "Retain" would instead CLOSE
+   * the exit as Retained.
+   */
+  async recordRetention({ outcome = 'Proceed with Exit', date, summary = 'Proceeding with the exit (automation test).' } = {}) {
+    if (date) { const d = this.page.locator('#retention-date'); if (await d.count()) { await d.fill(date).catch(() => {}); await d.evaluate(e => e.blur()).catch(() => {}); await this.page.waitForTimeout(300); } }
     const sel = this.main.locator('select').filter({ has: this.page.locator('option', { hasText: /Proceed with Exit/i }) }).first();
     await expect(sel, 'the Retention Outcome select').toBeVisible({ timeout: 10000 });
     await this.fk.setSelect(sel, outcome, 'Retention Outcome', { loose: true });
-    const part = this.main.locator('input[placeholder*="Reporting Manager" i]').first();
-    if (await part.count()) await part.fill(participants).catch(() => {});
-    // the Summary textarea nearest the retention outcome (the last textarea in that card area)
-    const rem = sel.locator('xpath=following::textarea[1]').first();
+    // Participants* (required multi-select) — the piece that actually unlocks Save Retention.
+    await this._pickRetentionParticipant().catch(() => {});
+    const rem = this.retentionCard().locator('textarea').first();
     if (await rem.count()) await rem.fill(summary).catch(() => {});
     const save = this.btn(/Save Retention/i);
+    await expect(save, 'Save Retention should enable once Date + Outcome + a Participant are set').toBeEnabled({ timeout: 10000 });
     await save.click();
     await expectToast(this.page, /success|saved|retention|recorded/i, 'Save retention').catch(() => {});
     await this.page.waitForTimeout(1500);
@@ -299,10 +346,14 @@ class ResignationDetailPage extends BasePage {
   async closeExit() {
     const b = this.closeBtn();
     await expect(b, 'a Close Exit button').toBeVisible({ timeout: 15000 });
-    if (await b.isDisabled().catch(() => false)) {
+    await this.page.waitForTimeout(600);   // let the reactive disabled-state settle before reading it
+    // Read the live DOM disabled state (attribute / class / aria) — more reliable than isDisabled(),
+    // which can race the reactive binding and wrongly report enabled, then hang 30 s on a click.
+    const stillDisabled = () => b.evaluate(el => el.disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true').catch(() => true);
+    if (await stillDisabled()) {
       return { closed: false, blockers: await this.readinessText() };
     }
-    await b.click();
+    await b.click({ timeout: 10000 }).catch(() => {});
     await this.page.waitForTimeout(800);
     if (await this.page.locator('.swal2-popup').isVisible().catch(() => false)) {
       const said = (await this.page.locator('.swal2-popup').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ');

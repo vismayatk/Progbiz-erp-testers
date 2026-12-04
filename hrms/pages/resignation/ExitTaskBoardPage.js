@@ -9,6 +9,10 @@ const { expectToast, confirmSwal } = require('./reUi');
 // SweetAlert) — click its confirm button (and fill a reason textarea for Waive).
 async function confirmAction(page, re = /^\s*(complete|waive|yes|confirm|proceed|ok|not applicable)\b/i, { reason } = {}) {
   const dlg = page.locator('.modal.show:visible, .swal2-popup:visible, [role="dialog"]:visible').first();
+  // The confirm is a SweetAlert2 popup that can take a moment to render on a slow tenant — WAIT for it
+  // (up to ~10 s) rather than deciding after a fixed delay, or we skip the confirm, the native
+  // window.prompt never fires, and the item silently never settles.
+  await dlg.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
   if (!(await dlg.isVisible().catch(() => false))) return false;
   if (reason) { const box = dlg.locator('textarea').first(); if (await box.isVisible().catch(() => false)) await box.fill(reason).catch(() => {}); }
   const btn = dlg.locator('button, .swal2-confirm').filter({ hasText: re }).filter({ hasNotText: /cancel|close|back/i }).first();
@@ -27,9 +31,29 @@ class ExitTaskBoardPage extends BasePage {
   constructor(page) {
     super(page, 'exit-tasks');
     this.fk = new FormKit(page);
+    this._dialogReason = 'Completed by HR (automation test)';
+    this._dialogsArmed = false;
+  }
+
+  /**
+   * HR Complete-on-behalf / Waive fire a NATIVE browser window.prompt ("Reason for completing this
+   * task on the owner's behalf") AFTER the Bootstrap confirm modal — the task only settles once a
+   * reason is entered and OK is pressed. Playwright AUTO-DISMISSES native dialogs unless a handler is
+   * registered, and a dismissed prompt returns null, so the app CANCELS the settlement and the item
+   * silently stays Pending. (This bit us once as a false "no-op defect".) Register a handler ONCE that
+   * accepts every prompt with a reason and accepts plain confirms, so settle actions go through.
+   */
+  _armDialogs() {
+    if (this._dialogsArmed) return;
+    this._dialogsArmed = true;
+    this.page.on('dialog', async (d) => {
+      try { await d.accept(d.type() === 'prompt' ? this._dialogReason : undefined); }
+      catch { /* dialog already handled/closed */ }
+    });
   }
 
   async open(guid) {
+    this._armDialogs();
     // Cold renders on a degraded tenant sometimes come up as an empty shell — retry the navigation
     // a few times until the content region is actually visible, rather than failing on one load.
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -95,12 +119,13 @@ class ExitTaskBoardPage extends BasePage {
    * Complete (or waive, if no Complete) EVERY still-open item — F&F "Mark completed" is gated on all
    * clearance being settled, not just the mandatory ones. Returns how many ACTUALLY settled.
    *
-   * Each action is VERIFIED: after Complete/Waive we re-read the row and only count it if it flipped
-   * to Completed/Waived/Not-Applicable. An item whose action is a no-op (seen on this tenant: HR
-   * "Complete on behalf"/"Waive" confirm but the item stays Pending with no error) is recorded as
-   * "stuck" and not retried — otherwise the old logic re-clicked the same row every pass and
-   * over-reported clicks as settlements. Returns { settled, stuck, total } via `.settled` count and
-   * logs stuck titles so a clearance-settlement defect is visible rather than hidden.
+   * Each settle is a THREE-step flow: row action -> SweetAlert2 confirm -> native window.prompt for a
+   * reason (handled by _armDialogs, armed in open()). Each action is VERIFIED: after Complete/Waive we
+   * re-read the row (polling a few seconds for the async settle) and only count it if it flipped to
+   * Completed/Waived/Not-Applicable. An item that genuinely will not settle is recorded as "stuck" and
+   * not retried — otherwise the old logic re-clicked the same row every pass and over-reported clicks
+   * as settlements. (NB: a dropped native prompt — no dialog handler — previously looked exactly like a
+   * server-side no-op; _armDialogs is what makes these settle, so verify there before blaming the app.)
    */
   async settleAll() {
     let settled = 0;
@@ -130,12 +155,18 @@ class ExitTaskBoardPage extends BasePage {
         await this.page.waitForTimeout(600);
         // Complete/Waive opens a confirm MODAL (not swal) — confirm it (with a reason for Waive).
         await confirmAction(this.page, isWaive ? /waive|confirm|yes|proceed/i : /complete|confirm|yes|proceed/i, { reason: isWaive ? 'Waived by automation test' : undefined });
-        await this.page.waitForTimeout(1000);
-        // VERIFY the item actually settled — re-read the row by its title. If it is still open, the
-        // action was a no-op (app-side); mark it stuck so we neither retry nor miscount it.
-        const after = (await this.rowByTitle(key.split('  ')[0].trim() || key).innerText().catch(() => '')).replace(/\s+/g, ' ');
-        if (/completed|waived|not applicable/i.test(after)) settled++;
-        else stuck.add(key);
+        // The modal confirm triggers a native window.prompt (handled by _armDialogs) then an async
+        // settle request. VERIFY the item actually settled — re-read the row by its title, polling a
+        // few seconds so a slow round-trip is not miscounted as a no-op. Only mark it stuck if it is
+        // still open after the grace period.
+        const titleKey = key.split('  ')[0].trim() || key;
+        let flipped = false;
+        for (let v = 0; v < 6; v++) {
+          await this.page.waitForTimeout(1000);
+          const after = (await this.rowByTitle(titleKey).innerText().catch(() => '')).replace(/\s+/g, ' ');
+          if (/completed|waived|not applicable/i.test(after)) { flipped = true; break; }
+        }
+        if (flipped) settled++; else stuck.add(key);
         actedThisPass = true;
         break;   // grid re-rendered — restart the pass
       }

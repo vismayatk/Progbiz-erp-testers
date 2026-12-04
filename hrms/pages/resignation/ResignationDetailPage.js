@@ -160,9 +160,14 @@ class ResignationDetailPage extends BasePage {
       // on "last working day not reached". Fall back to the first enabled non-retention date input.
       let lwd = this.main.locator('xpath=//label[contains(translate(., "CONFIRMED", "confirmed"), "confirmed")]/following::input[@type="date"][1]').first();
       if (!(await lwd.count())) lwd = root.locator('input[type="date"]:not([disabled]):not(#retention-date)').first();
-      if (await lwd.count()) {
-        await lwd.fill(confirmedLwd);
-        // Blazor binds on input/change — fire both, then blur, so the value actually persists.
+      // Only write if the field is actually present AND editable — post-approval the Confirmed LWD can
+      // be read-only until "Edit HR Review" exposes it, and filling a read-only input otherwise hangs
+      // the whole step for 30 s. Use a bounded fill (JS-set as a fallback) so a stuck field fails fast
+      // rather than stalling; the value is applied via input/change so Blazor's binding persists it.
+      if (await lwd.count() && await lwd.isEditable().catch(() => false)) {
+        await lwd.fill(confirmedLwd, { timeout: 8000 }).catch(async () => {
+          await lwd.evaluate((e, v) => { e.value = v; }, confirmedLwd).catch(() => {});
+        });
         await lwd.evaluate(e => { e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur && e.blur(); }).catch(() => {});
         await this.page.waitForTimeout(400);
       }

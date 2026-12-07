@@ -28,7 +28,15 @@ module.exports = {
   wfh:           { spec: ['hrms/tests/13_wfh'] },     // Work From Home — self-contained
   meeting:       { spec: ['hrms/tests/14_meeting'] }, // Meeting Management — self-contained
 
+  // blocker sweep — breadth, report-only: visit every page (page-health) and open every page's
+  // primary action/button (action-reachability). Finds server errors / dead pages / broken
+  // launchers across the whole app; does NOT submit anything. Reports → reports/{page,action}-sweep/.
+  sweep:         { spec: ['hrms/tests/00_sweep'] },
+
   // the whole suite
   linear:        { spec: ['hrms/tests/00_linear'] },               // every page, one tab
-  all:           { spec: ['hrms/tests/00_linear', 'hrms/tests/11_resignation', 'hrms/tests/13_wfh', 'hrms/tests/14_meeting'] },
+  // `all` = full functional coverage (linear walk + standalone module specs) PLUS the blocker sweep
+  // (page-health + action/button reachability), so one run exercises every module AND flags any page
+  // or button that fails to load/open across the whole app.
+  all:           { spec: ['hrms/tests/00_linear', 'hrms/tests/11_resignation', 'hrms/tests/13_wfh', 'hrms/tests/14_meeting', 'hrms/tests/00_sweep'] },
 };

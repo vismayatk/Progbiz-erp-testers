@@ -35,7 +35,10 @@ const NEG = /cancel|close|back|discard|reset|go back|skip|previous|next|filter|c
 
 test.describe('HRMS action-reachability sweep', () => {
   test('open every page\'s primary action and record whether its form opens', async ({ page }) => {
-    test.setTimeout(40 * 60 * 1000);
+    // Evidence capture (HRMS_EVIDENCE=all) records a video + trace of every page, which roughly
+    // triples per-route time on this tenant — at 40 min the pass truncated ~135/204 routes. Give the
+    // full-evidence run enough headroom to visit all ~204 routes; keep the lean cap otherwise.
+    test.setTimeout((process.env.HRMS_EVIDENCE === 'all' ? 120 : 40) * 60 * 1000);
 
     const content = () => page.locator('.app-content, .main-content, [class*="content-wrapper" i]').last();
     const results = [];

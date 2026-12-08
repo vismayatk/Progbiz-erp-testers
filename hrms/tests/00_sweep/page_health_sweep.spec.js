@@ -38,7 +38,9 @@ function classify(finalUrl, bodyText, popup) {
 
 test.describe('HRMS full page-health sweep', () => {
   test('visit every sidebar page and record blockers', async ({ page }) => {
-    test.setTimeout(30 * 60 * 1000);                           // long single pass
+    // Full-evidence runs (HRMS_EVIDENCE=all) record a video + trace per page and run ~2x slower, so
+    // the single 204-route pass needs more headroom; keep the lean cap when evidence is off.
+    test.setTimeout((process.env.HRMS_EVIDENCE === 'all' ? 90 : 30) * 60 * 1000);   // long single pass
 
     const results = [];
     for (const { label, route } of ROUTES) {

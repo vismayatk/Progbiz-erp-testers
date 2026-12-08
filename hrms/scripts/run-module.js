@@ -38,6 +38,12 @@ const env = { ...process.env };
 const specPaths = p.spec || ['hrms/tests/00_linear'];
 if (p.section) env.HRMS_SECTION = p.section;
 
+// Evidence ALWAYS on by default — every run keeps full screenshots, a screen recording and a
+// trace for every step, bundled into reports/hrms-evidence/<run time>/index.html by the evidence
+// reporter. To run lighter (capture only on failure), set HRMS_EVIDENCE to anything else first,
+// e.g.  HRMS_EVIDENCE=failure npm run hrms:sweep
+if (!env.HRMS_EVIDENCE) env.HRMS_EVIDENCE = 'all';
+
 const hasWorkers = extra.some(a => a.startsWith('--workers'));
 const args = ['playwright', 'test', '-c', 'hrms/playwright.config.js', ...specPaths,
   ...(hasWorkers ? [] : ['--workers=1']), ...extra];

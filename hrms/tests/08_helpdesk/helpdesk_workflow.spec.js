@@ -3,9 +3,9 @@
 /**
  * Helpdesk — positive ticket-lifecycle workflow (single serial run).
  *
- *   H1 Raise a ticket        (HD-001)  /ess/helpdesk/my-tickets → New Ticket
- *   H2 Employee sees ticket  (HD-002)  /ess/helpdesk/my-tickets list
- *   H3 Admin sees ticket     (HD-003)  /ess/helpdesk/admin → Manage
+ *   H1 Raise a ticket        (HD-001)  /my-workspace/helpdesk/my-tickets → New Ticket
+ *   H2 Employee sees ticket  (HD-002)  /my-workspace/helpdesk/my-tickets list
+ *   H3 Admin sees ticket     (HD-003)  /my-workspace/helpdesk/admin → Manage
  *                                       (+ logs the Open-ticket action panel for
  *                                        lifecycle-step discovery — see H4+ below)
  *   H4 Update Status → In Progress · H5 Add Internal Note · H6 Resolve · H7 Close
@@ -26,7 +26,7 @@ const { tagged, RUN_TAG } = require('../../data/naming');
 /** Open My Support Tickets and click "New Ticket" once the page has really rendered. */
 async function openNewTicket(page, fk) {
   const BASE_ = process.env.HRMS_BASE_URL || 'https://hrms-test.progbiz.in';
-  await fk.gotoReady(`${BASE_}/ess/helpdesk/my-tickets`, { ready: /New Ticket/i });
+  await fk.gotoReady(`${BASE_}/my-workspace/helpdesk/my-tickets`, { ready: /New Ticket/i });
   const btn = page.locator('a, button, [role="button"]').filter({ hasText: /New Ticket/i }).first();
   await expect(btn, 'the "New Ticket" launcher should be visible').toBeVisible({ timeout: 20000 });
   await expect(async () => { await btn.click({ timeout: 5000 }); }).toPass({ timeout: 30000 });
@@ -69,7 +69,7 @@ test.describe.serial('Helpdesk — ticket lifecycle', () => {
 
   test('H2 — the employee can see the raised ticket (HD-002)', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`${BASE}/ess/helpdesk/my-tickets`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/my-workspace/helpdesk/my-tickets`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     const row = page.locator('table tbody tr, .ticket-card, [class*="ticket" i]').filter({ hasText: hd.subject }).first();
     await expect(row, `my-tickets should list "${hd.subject}"`).toBeVisible({ timeout: 20000 });
@@ -82,7 +82,7 @@ test.describe.serial('Helpdesk — ticket lifecycle', () => {
 
   test('H3 — admin sees the ticket and opens Manage (HD-003) + capture lifecycle controls', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/my-workspace/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(2000);
 
@@ -120,7 +120,7 @@ test.describe.serial('Helpdesk — ticket lifecycle', () => {
   /** Open the Manage view for this run's ticket (admin → search → Manage). */
   async function openManage(page) {
     const needle = hd.code || hd.subject;
-    await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/my-workspace/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(1500);
     const search = page.locator('input[placeholder*="Search" i]').first();
@@ -136,7 +136,7 @@ test.describe.serial('Helpdesk — ticket lifecycle', () => {
   async function assertListStatus(page, statusRe) {
     const needle = hd.code || hd.subject;
     await expect.poll(async () => {
-      await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+      await page.goto(`${BASE}/my-workspace/helpdesk/admin`, { waitUntil: 'domcontentloaded' }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(1500);
       const search = page.locator('input[placeholder*="Search" i]').first();
@@ -238,7 +238,7 @@ test.describe.serial('Helpdesk — ticket lifecycle', () => {
     await fk.saveAndConfirm(fk.saveButton(form), { name: 'Submit ticket', successRe: /success|submitted|created|raised|added/i });
 
     // Open its Manage view.
-    await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/my-workspace/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(1500);
     const search = page.locator('input[placeholder*="Search" i]').first();

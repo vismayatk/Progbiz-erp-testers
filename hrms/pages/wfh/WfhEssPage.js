@@ -6,7 +6,7 @@ const { FormKit, waitVisible } = require('../FormKit');
 const { expectToast, confirmSwal, dismissSwal } = require('./wfhUi');
 
 /**
- * /ess/wfh — "Work From Home" (Self Service). Drive this as the logged-in employee.
+ * /my-workspace/wfh — "Work From Home" (Self Service). Drive this as the logged-in employee.
  *
  * Policy card ("My Work From Home Policy <name> … up to N a month … request K day(s) ahead …"),
  * this-month usage ("Requested work from home this month (<Month>) X of N day(s) · a approved ·
@@ -21,7 +21,7 @@ const { expectToast, confirmSwal, dismissSwal } = require('./wfhUi');
  */
 class WfhEssPage extends BasePage {
   constructor(page) {
-    super(page, 'ess/wfh');
+    super(page, 'my-workspace/wfh');
     this.fk = new FormKit(page);
     this.applyBtn = this.main.locator('button, a.btn').filter({ hasText: /^\s*Apply\s*$/i }).first();
   }

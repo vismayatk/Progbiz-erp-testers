@@ -4,7 +4,7 @@
     "route": "/access-roles"
   },
   {
-    "label": "Workflow Assignment",
+    "label": "Approval Assignment",
     "route": "/approval/assignment"
   },
   {
@@ -20,8 +20,16 @@
     "route": "/assessment-list"
   },
   {
+    "label": "Add Attendance",
+    "route": "/attendance-add"
+  },
+  {
     "label": "Attendance Finalization",
     "route": "/attendance-finalization"
+  },
+  {
+    "label": "Attendance Import",
+    "route": "/attendance-import"
   },
   {
     "label": "Attendance Report Pack",
@@ -100,15 +108,11 @@
     "route": "/designations"
   },
   {
-    "label": "Document Authorities",
-    "route": "/document-authorities"
-  },
-  {
     "label": "Document Compliance",
     "route": "/document-compliance"
   },
   {
-    "label": "Document Types",
+    "label": "Document Setup",
     "route": "/document-types"
   },
   {
@@ -136,104 +140,12 @@
     "route": "/employees"
   },
   {
-    "label": "Workspace",
-    "route": "/ess"
+    "label": "All Imports",
+    "route": "/excel-upload"
   },
   {
-    "label": "Approvals",
-    "route": "/ess/approvals"
-  },
-  {
-    "label": "Attendance",
-    "route": "/ess/attendance"
-  },
-  {
-    "label": "Digital ID",
-    "route": "/ess/digital-id"
-  },
-  {
-    "label": "Directory",
-    "route": "/ess/directory"
-  },
-  {
-    "label": "Documents",
-    "route": "/ess/documents"
-  },
-  {
-    "label": "Dashboard",
-    "route": "/ess/helpdesk/admin"
-  },
-  {
-    "label": "Support Tickets",
-    "route": "/ess/helpdesk/my-tickets"
-  },
-  {
-    "label": "Leave",
-    "route": "/ess/leave"
-  },
-  {
-    "label": "Letters",
-    "route": "/ess/letters"
-  },
-  {
-    "label": "Locations",
-    "route": "/ess/locations"
-  },
-  {
-    "label": "Shift",
-    "route": "/ess/my-shift"
-  },
-  {
-    "label": "Tax",
-    "route": "/ess/my-tax"
-  },
-  {
-    "label": "Needs Review",
-    "route": "/ess/needs-review"
-  },
-  {
-    "label": "Pay",
-    "route": "/ess/payslips"
-  },
-  {
-    "label": "Policies",
-    "route": "/ess/policies"
-  },
-  {
-    "label": "Previous Employer (12B)",
-    "route": "/ess/previous-employer"
-  },
-  {
-    "label": "Probation",
-    "route": "/ess/probation"
-  },
-  {
-    "label": "Profile",
-    "route": "/ess/profile"
-  },
-  {
-    "label": "Refer & Earn",
-    "route": "/ess/referral"
-  },
-  {
-    "label": "Referral Dashboard",
-    "route": "/ess/referral/admin"
-  },
-  {
-    "label": "Reward Policy",
-    "route": "/ess/referral/admin/policy"
-  },
-  {
-    "label": "Requests",
-    "route": "/ess/requests"
-  },
-  {
-    "label": "Team Calendar",
-    "route": "/ess/team-calendar"
-  },
-  {
-    "label": "Work From Home",
-    "route": "/ess/wfh"
+    "label": "Exit Tasks",
+    "route": "/exit-actions"
   },
   {
     "label": "Exit Checklist Templates",
@@ -252,6 +164,10 @@
     "route": "/exit-interview-templates"
   },
   {
+    "label": "Exit Reasons",
+    "route": "/exit-reasons"
+  },
+  {
     "label": "Exit Reports",
     "route": "/exit-reports"
   },
@@ -262,6 +178,10 @@
   {
     "label": "Exit Watch",
     "route": "/exit-watch"
+  },
+  {
+    "label": "Resignations & Exits",
+    "route": "/exits"
   },
   {
     "label": "Field Mapping",
@@ -284,7 +204,7 @@
     "route": "/holiday-list"
   },
   {
-    "label": "Home",
+    "label": "(no label)",
     "route": "/home"
   },
   {
@@ -326,6 +246,10 @@
   {
     "label": "Probation Report",
     "route": "/hrms/probation-report"
+  },
+  {
+    "label": "Probation Review Report",
+    "route": "/hrms/probation-review-report"
   },
   {
     "label": "Probation Templates",
@@ -416,12 +340,12 @@
     "route": "/letters/templates"
   },
   {
-    "label": "My Exit Actions",
-    "route": "/my-exit-actions"
-  },
-  {
     "label": "Handover",
     "route": "/my-handover"
+  },
+  {
+    "label": "My Meeting Slots",
+    "route": "/my-meeting-slots"
   },
   {
     "label": "Onboarding Tasks",
@@ -440,8 +364,124 @@
     "route": "/my-trainings"
   },
   {
+    "label": "My Dashboard",
+    "route": "/my-workspace"
+  },
+  {
+    "label": "Approvals",
+    "route": "/my-workspace/approvals"
+  },
+  {
+    "label": "Approval History",
+    "route": "/my-workspace/approvals/history"
+  },
+  {
+    "label": "Attendance",
+    "route": "/my-workspace/attendance"
+  },
+  {
+    "label": "Digital ID",
+    "route": "/my-workspace/digital-id"
+  },
+  {
+    "label": "Directory",
+    "route": "/my-workspace/directory"
+  },
+  {
+    "label": "Documents",
+    "route": "/my-workspace/documents"
+  },
+  {
+    "label": "Dashboard",
+    "route": "/my-workspace/helpdesk/admin"
+  },
+  {
+    "label": "Support Tickets",
+    "route": "/my-workspace/helpdesk/my-tickets"
+  },
+  {
+    "label": "Leave",
+    "route": "/my-workspace/leave"
+  },
+  {
+    "label": "Letters",
+    "route": "/my-workspace/letters"
+  },
+  {
+    "label": "My Loans",
+    "route": "/my-workspace/loans"
+  },
+  {
+    "label": "Locations",
+    "route": "/my-workspace/locations"
+  },
+  {
+    "label": "Shift",
+    "route": "/my-workspace/my-shift"
+  },
+  {
+    "label": "Tax",
+    "route": "/my-workspace/my-tax"
+  },
+  {
+    "label": "Needs Review",
+    "route": "/my-workspace/needs-review"
+  },
+  {
+    "label": "Pay",
+    "route": "/my-workspace/payslips"
+  },
+  {
+    "label": "Policies",
+    "route": "/my-workspace/policies"
+  },
+  {
+    "label": "Previous Employer (12B)",
+    "route": "/my-workspace/previous-employer"
+  },
+  {
+    "label": "Probation",
+    "route": "/my-workspace/probation"
+  },
+  {
+    "label": "Profile",
+    "route": "/my-workspace/profile"
+  },
+  {
+    "label": "Refer & Earn",
+    "route": "/my-workspace/referral"
+  },
+  {
+    "label": "Referral Dashboard",
+    "route": "/my-workspace/referral/admin"
+  },
+  {
+    "label": "Reward Policy",
+    "route": "/my-workspace/referral/admin/policy"
+  },
+  {
+    "label": "My Reimbursements",
+    "route": "/my-workspace/reimbursements"
+  },
+  {
+    "label": "Requests",
+    "route": "/my-workspace/requests"
+  },
+  {
+    "label": "Team Calendar",
+    "route": "/my-workspace/team-calendar"
+  },
+  {
+    "label": "Work From Home",
+    "route": "/my-workspace/wfh"
+  },
+  {
     "label": "Notice Period Rules",
     "route": "/notice-period-rules"
+  },
+  {
+    "label": "Off-Day Work Requests",
+    "route": "/off-day-work-requests"
   },
   {
     "label": "Offer Acceptance",
@@ -472,8 +512,16 @@
     "route": "/onboarding-templates"
   },
   {
+    "label": "Orientations",
+    "route": "/orientations"
+  },
+  {
     "label": "Overtime Approval",
     "route": "/overtime-approval"
+  },
+  {
+    "label": "Payroll Accounts Posting",
+    "route": "/payroll/accounts-posting"
   },
   {
     "label": "Reimbursements",
@@ -512,7 +560,7 @@
     "route": "/payroll/consultant-payout-advice"
   },
   {
-    "label": "Dashboard",
+    "label": "Payroll Dashboard",
     "route": "/payroll/dashboard"
   },
   {
@@ -546,10 +594,6 @@
   {
     "label": "Payslips",
     "route": "/payroll/payslips"
-  },
-  {
-    "label": "Employee PF Overrides",
-    "route": "/payroll/pf-override"
   },
   {
     "label": "Payroll Policies",
@@ -592,6 +636,10 @@
     "route": "/payroll/statements"
   },
   {
+    "label": "Statutory Challans",
+    "route": "/payroll/statutory-challans"
+  },
+  {
     "label": "Statutory Configuration",
     "route": "/payroll/statutory-config"
   },
@@ -612,7 +660,7 @@
     "route": "/payroll/tax-declarations"
   },
   {
-    "label": "TDS Challans",
+    "label": "TDS Challans (Salary)",
     "route": "/payroll/tds-challans"
   },
   {
@@ -696,6 +744,10 @@
     "route": "/regularization"
   },
   {
+    "label": "Reminders",
+    "route": "/reminders"
+  },
+  {
     "label": "Reports",
     "route": "/reports"
   },
@@ -708,16 +760,12 @@
     "route": "/resignation-approval"
   },
   {
-    "label": "Exit Reasons",
-    "route": "/resignation-reasons"
-  },
-  {
-    "label": "Resignations & Exits",
-    "route": "/resignations"
-  },
-  {
     "label": "Screen Tracker",
     "route": "/screen-tracker"
+  },
+  {
+    "label": "Shift Change History",
+    "route": "/shift-history"
   },
   {
     "label": "Shift Roster",
@@ -726,6 +774,10 @@
   {
     "label": "Shifts & Rules",
     "route": "/shifts"
+  },
+  {
+    "label": "Skills",
+    "route": "/skills"
   },
   {
     "label": "Talent Pool",

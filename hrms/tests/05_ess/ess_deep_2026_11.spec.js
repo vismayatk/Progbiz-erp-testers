@@ -20,7 +20,7 @@ test.describe('ESS SRS 2026-11 — deep submit (E8)', () => {
 
   test('E8 submit an emergency-contact Relationship change request and approve it', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/profile`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/profile`, { ready: 'h1, h2, h3' });
     await content(page).locator('button, a').filter({ hasText: /Request a Change/i }).first().click().catch(() => {});
     const dlg = page.locator('.modal.show, .offcanvas.show, [role="dialog"]').first();
     await expect(dlg, 'the Request-a-Change editor should open').toBeVisible({ timeout: 15000 });
@@ -46,7 +46,7 @@ test.describe('ESS SRS 2026-11 — deep submit (E8)', () => {
     await page.locator('.swal2-confirm, button:has-text("OK")').first().click().catch(() => {});
 
     // Approve it in My Approvals → Awaiting my decision (the account is its own approver here).
-    await fk.gotoReady(`${BASE}/ess/approvals`, { ready: 'table' });
+    await fk.gotoReady(`${BASE}/my-workspace/approvals`, { ready: 'table' });
     const c = content(page);
     await c.getByText(/Awaiting my decision/i).first().click().catch(() => {});
     await page.waitForTimeout(1500);

@@ -6,7 +6,7 @@ const { FormKit } = require('../FormKit');
 const { expectToast, confirmSwal } = require('./reUi');
 
 /**
- * /ess/resignation — the employee's own resignation (SRS §7.1, FR-01, FR-34). Submit with a Reason
+ * /my-workspace/resignation — the employee's own resignation (SRS §7.1, FR-01, FR-34). Submit with a Reason
  * (<select>), optional Proposed Last Working Day (#ess-resignation-lwd), Remarks (textarea),
  * optional Attachment (file) and Alternate email / mobile (#ess-alt-mobile). "Submit Resignation".
  * After submit the employee sees status + timeline and can Withdraw while still pending.
@@ -14,7 +14,7 @@ const { expectToast, confirmSwal } = require('./reUi');
  */
 class EssResignationPage extends BasePage {
   constructor(page) {
-    super(page, 'ess/resignation');
+    super(page, 'my-workspace/resignation');
     this.fk = new FormKit(page);
     this.reasonSelect = this.main.locator('select').filter({ has: page.locator('option', { hasText: /Better Opportunity|Personal Reasons/i }) }).first();
     this.lwdInput = this.page.locator('#ess-resignation-lwd');

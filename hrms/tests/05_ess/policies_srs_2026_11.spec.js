@@ -4,7 +4,7 @@
  * My Policies (ESS) — SRS change E2 (new module, 02→09 Nov 2026).
  * Source: Z:\hrms documents\SRS\SRS-ESS-Recruitment-Changes-2026-11-09.docx
  *
- * Employee-facing policy acknowledgement on /ess/policies (+ /ess/policies/{id}).
+ * Employee-facing policy acknowledgement on /my-workspace/policies (+ /my-workspace/policies/{id}).
  * The list page and its structure are verified green here. The read / acknowledge
  * flow (watermarked viewer, acknowledge modes, require-full-read gate, certificate,
  * Q&feedback) needs a policy ASSIGNED to the signed-in account by HR on the admin
@@ -25,7 +25,7 @@ test.describe('My Policies SRS 2026-11 — E2', () => {
 
   test('E2 My Policies list renders its summary cards, tabs and filters', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/policies`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/policies`, { ready: 'h1, h2, h3' });
     const c = content(page);
     await expect(c.getByText(/My Policies/i).first(), 'the page title should be "My Policies"').toBeVisible({ timeout: 20000 });
 
@@ -45,7 +45,7 @@ test.describe('My Policies SRS 2026-11 — E2', () => {
 
   test('E2 switching tabs and the empty state behave', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/policies`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/policies`, { ready: 'h1, h2, h3' });
     const c = content(page);
 
     // The Pending tab shows its specific empty-state message when nothing is pending.
@@ -67,7 +67,7 @@ test.describe('My Policies SRS 2026-11 — E2', () => {
   // ── E2 read / acknowledge flow — guarded on an assigned policy ──
   test('E2 reading and acknowledging an assigned policy', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/policies`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/policies`, { ready: 'h1, h2, h3' });
     const c = content(page);
 
     // Need a policy row with a "Read & acknowledge" / "Read" action.
@@ -77,7 +77,7 @@ test.describe('My Policies SRS 2026-11 — E2', () => {
 
     await action.click().catch(() => {});
     // The read/acknowledge page shows the protected viewer + an Acknowledgement panel.
-    await expect(page, 'the read/acknowledge page should open (/ess/policies/{id})').toHaveURL(/\/ess\/policies\/[^/]+/, { timeout: 15000 });
+    await expect(page, 'the read/acknowledge page should open (/my-workspace/policies/{id})').toHaveURL(/\/my-workspace\/policies\/[^/]+/, { timeout: 15000 });
     const body = (await content(page).innerText().catch(() => '')).replace(/\s+/g, ' ');
     expect(body, 'the read page should surface the acknowledgement / about-this-policy panel')
       .toMatch(/Acknowledge|About this policy|acknowledgement/i);

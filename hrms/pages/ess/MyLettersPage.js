@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess/letters — "Self Service Letters" (My Letters & Certificates): the
+ * /my-workspace/letters — "Self Service Letters" (My Letters & Certificates): the
  * employee requests HR letters/certificates and acknowledges letters HR has
  * published (HR side: /letters/templates → /letters/generate; the dashboard
  * "Letters to Acknowledge" KPI counts unacknowledged rows here).
@@ -17,7 +17,7 @@ const { BasePage } = require('../BasePage');
 class MyLettersPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/letters');
+    super(page, 'my-workspace/letters');
 
     // Documented empty states (both cards captured empty).
     this.noLetterTypesState     = this.main.locator('text=No self-service letter types are available.').first();

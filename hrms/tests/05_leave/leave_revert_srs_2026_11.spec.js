@@ -4,7 +4,7 @@
  * Leave — SRS change E5 (02→09 Nov 2026): day-level withdraw + "Request Revert".
  * Source: Z:\hrms documents\SRS\SRS-ESS-Recruitment-Changes-2026-11-09.docx
  *
- * Employee-facing: exercised on /ess/leave as the signed-in user (the global-setup
+ * Employee-facing: exercised on /my-workspace/leave as the signed-in user (the global-setup
  * account). NON-DESTRUCTIVE — every revert/withdraw dialog is opened, its structure
  * and guards asserted, then dismissed with the keep/cancel choice, so no leave is
  * actually reverted or withdrawn and the suite is repeatable.
@@ -33,7 +33,7 @@ test.describe('Leave SRS 2026-11 — E5 day-level withdraw & Request Revert', ()
 
   test('E5 My Leave shows the requests grid with an Action column', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/leave`, { ready: 'table' });
+    await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: 'table' });
     const grid = content(page).locator('table').filter({ hasText: /Leave Type|Approval Status/i }).first();
     await expect(grid, 'the My Leave Requests grid should render').toBeVisible({ timeout: 20000 });
     const heads = (await grid.locator('thead th').allInnerTexts().catch(() => [])).map(h => h.trim());
@@ -43,7 +43,7 @@ test.describe('Leave SRS 2026-11 — E5 day-level withdraw & Request Revert', ()
 
   test('E5 approved leaves expose a "Request Revert" control, guarded by revertibility', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/leave`, { ready: 'table' });
+    await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: 'table' });
     const c = content(page);
     const revert = c.locator('button, a').filter({ hasText: /Request Revert/i });
     const n = await revert.count();
@@ -79,7 +79,7 @@ test.describe('Leave SRS 2026-11 — E5 day-level withdraw & Request Revert', ()
 
   test('E5 a pending-revert leave offers "Withdraw Revert" with a keep-it confirm', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/leave`, { ready: 'table' });
+    await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: 'table' });
     const c = content(page);
 
     // A leave whose revert is pending shows a Withdraw(-Revert) control + a status line.
@@ -99,7 +99,7 @@ test.describe('Leave SRS 2026-11 — E5 day-level withdraw & Request Revert', ()
 
   test('E5 revert status text is shown on leaves with a revert in progress', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/leave`, { ready: 'table' });
+    await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: 'table' });
     const body = (await content(page).innerText().catch(() => '')).replace(/\s+/g, ' ');
     const hasRevertSurface = /Request Revert|Reverted by|revert request|waiting for|the days are back/i.test(body);
     expect(hasRevertSurface, 'the My Leave page should surface the revert feature (controls or status text)').toBeTruthy();

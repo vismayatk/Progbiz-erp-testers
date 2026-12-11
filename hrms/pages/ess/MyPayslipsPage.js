@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess/payslips — "Self Service Payslips" (My Pay): read-only view of the
+ * /my-workspace/payslips — "Self Service Payslips" (My Pay): read-only view of the
  * employee's monthly payslips as produced by admin /employee-salary-process.
  * Card "Payslips" with a year (number) input applied via "Show"; grid:
  * Period | Basic | Deductions | Net | Payable | Paid (captured empty —
@@ -14,7 +14,7 @@ const { BasePage } = require('../BasePage');
 class MyPayslipsPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/payslips');
+    super(page, 'my-workspace/payslips');
 
     this.yearInput = this.main.locator('input[type="number"]').first();
     this.showBtn   = this.button('Show');   // read-only period refresh — safe

@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess/leave — "My Leave": the employee's leave hub. Three cards:
+ * /my-workspace/leave — "My Leave": the employee's leave hub. Three cards:
  * "Balances <year>" (grid: Leave Type | Balance | Reserved | Available, empty
  * state "No balances."), "My Leave Requests <year>" (grid: Type | From | To |
  * Days | Status, empty state "No leave requests.") and the "Apply For Leave"
@@ -16,7 +16,7 @@ const { BasePage } = require('../BasePage');
 class MyLeavePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/leave');
+    super(page, 'my-workspace/leave');
 
     // ── "Balances <year>" refresh ──────────────────────────────────────────
     this.yearInput = this.main.locator('input[type="number"]').first();

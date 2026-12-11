@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess/locations — "My Work Locations": the employee registers geo
+ * /my-workspace/locations — "My Work Locations": the employee registers geo
  * work-locations that, once approved on admin /geofences, become valid mobile
  * punch zones. Card "Add A Work Location" (crawled: name text placeholder
  * "e.g. Home, Site A", three number inputs labelled Radius (m)* | Latitude* |
@@ -22,7 +22,7 @@ const { BasePage } = require('../BasePage');
 class MyLocationsPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/locations');
+    super(page, 'my-workspace/locations');
 
     // ── "Add A Work Location" form (crawled placeholders / body label order) ─
     this.nameInput          = this.main.locator('input[placeholder="e.g. Home, Site A"]').first();

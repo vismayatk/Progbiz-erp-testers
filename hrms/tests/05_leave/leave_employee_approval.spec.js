@@ -4,10 +4,10 @@
  * Leave — employee applies, manager approves (two actors, SERIAL, on the RUN EMPLOYEE).
  *
  *   LA2 The run employee has leave types (Standard Staff — assigned now if missing)  /leave-request-on-behalf
- *   LA3 The EMPLOYEE signs in (own session) and reads their Casual balance           /ess/leave
+ *   LA3 The EMPLOYEE signs in (own session) and reads their Casual balance           /my-workspace/leave
  *   LA4 The employee applies for 1 day of Casual Leave → Pending, 1 day reserved      /leave-request
  *   LA5 Amit (manager) approves it — row confirmed via View details                   /leave-approval
- *   LA6 The employee sees Approved; Casual available −1, used +1                      /ess/leave
+ *   LA6 The employee sees Approved; Casual available −1, used +1                      /my-workspace/leave
  *
  * One employee per run: the second actor is the employee Core HR Step 1 created
  * (flows/runEmployee.js) — username set at creation, initial password = the employee code the app
@@ -94,7 +94,7 @@ test.describe('Leave — employee applies, manager approves', () => {
     run.day = futureWeekdayISO(21);
     await withUser(browser, testInfo, run.creds, async page => {
       const fk = new FormKit(page);
-      await fk.gotoReady(`${BASE}/ess/leave`, { ready: /Apply for Leave/i });
+      await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: /Apply for Leave/i });
       await page.locator('a, button').filter({ hasText: /^\s*Apply for Leave\s*$/ }).first().click();
       await expect(page, 'Apply for Leave should open the leave request page').toHaveURL(/\/leave-request/, { timeout: 20000 });
 
@@ -206,7 +206,7 @@ async function waitMyLeaveLoaded(page) {
 /** Employee view: fresh My Leave load → { available, balance, reserved, used } for a leave type. */
 async function myBalance(page, type) {
   const fk = new FormKit(page);
-  await fk.gotoReady(`${BASE}/ess/leave`, { ready: /My Leave Requests/i });
+  await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: /My Leave Requests/i });
   await waitMyLeaveLoaded(page);
   const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
   const m = text.match(new RegExp(`${type}.*?(\\d+) available Balance (\\d+) Reserved (\\d+) Used (\\d+)`));
@@ -219,7 +219,7 @@ async function myRequestRow(page, dayISO) {
   const fk = new FormKit(page);
   const [y, m, d] = dayISO.split('-');
   const shown = `${d}/${m}/${y}`;
-  await fk.gotoReady(`${BASE}/ess/leave`, { ready: /My Leave Requests/i });
+  await fk.gotoReady(`${BASE}/my-workspace/leave`, { ready: /My Leave Requests/i });
   await waitMyLeaveLoaded(page);
   // Wait on this load for the request row to render before reading (no extra reload needed).
   await page.locator('table tbody tr').filter({ hasText: shown }).first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});

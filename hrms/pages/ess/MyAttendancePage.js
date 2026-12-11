@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess/attendance — "My Attendance": the employee's own daily attendance
+ * /my-workspace/attendance — "My Attendance": the employee's own daily attendance
  * history. Card "Attendance History" with a From/To date-range filter that
  * must be applied via "Show" before rows render. Grid: Date | Entry | Exit |
  * Worked (min) | OT (min) | Status (captured empty — "No attendance in
@@ -20,7 +20,7 @@ const { BasePage } = require('../BasePage');
 class MyAttendancePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/attendance');
+    super(page, 'my-workspace/attendance');
 
     // ── "Attendance History" range filter (crawled input order) ────────────
     this.fromDateInput = this.main.locator('input[type="date"]').nth(0);

@@ -3,10 +3,10 @@
 const { BasePage, escapeRe } = require('../BasePage');
 
 /**
- * /ess/profile — "My Profile": read-only Overview of the employee's own master
+ * /my-workspace/profile — "My Profile": read-only Overview of the employee's own master
  * record (Employee Code PB1053 | Branch | Department | Designation |
  * Reports To | Joined | Confirmed | Phone) + a "Request A Change" form whose
- * edits are routed to HR as approval requests (they surface on /ess/requests
+ * edits are routed to HR as approval requests (they surface on /my-workspace/requests
  * and are decided on /approvals) — never applied directly.
  * Crawled editable fields: First Name | Last Name | Email |
  * National / ID Number | Passport No | Blood Group | Reason.
@@ -18,7 +18,7 @@ const { BasePage, escapeRe } = require('../BasePage');
 class MyProfilePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/profile');
+    super(page, 'my-workspace/profile');
 
     // ── "Request A Change" fields (crawled labels) ─────────────────────────
     this.firstNameInput  = this.fieldByLabel('First Name');
@@ -65,7 +65,7 @@ class MyProfilePage extends BasePage {
     await this.page.waitForTimeout(200);
   }
 
-  /** Follow "View My Requests" to /ess/requests (read-only navigation). */
+  /** Follow "View My Requests" to /my-workspace/requests (read-only navigation). */
   async openMyRequests() {
     await this.viewMyRequestsBtn.click();
     await this.waitReady();

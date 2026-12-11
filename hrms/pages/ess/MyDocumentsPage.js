@@ -5,7 +5,7 @@ const { BasePage } = require('../BasePage');
 const { DocumentUploadModal } = require('../components/DocumentUploadModal');
 
 /**
- * /ess/documents — "Self Service Documents": the employee uploads personal
+ * /my-workspace/documents — "Self Service Documents": the employee uploads personal
  * documents (IDs, certificates) with expiry tracking; docs attach to the
  * employee master and drive compliance reminders.
  * Card "Upload A Document" (crawled input order: Document Type select
@@ -18,7 +18,7 @@ const { DocumentUploadModal } = require('../components/DocumentUploadModal');
 class MyDocumentsPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/documents');
+    super(page, 'my-workspace/documents');
 
     // ── "Upload A Document" form (crawled input order) ─────────────────────
     this.documentTypeSelect = this.main.locator('select').first();               // "-- Select --"

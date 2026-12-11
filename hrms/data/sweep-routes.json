@@ -52,10 +52,6 @@
     "route": "/branches"
   },
   {
-    "label": "Business Customer",
-    "route": "/business-customer-upload"
-  },
-  {
     "label": "Calendar",
     "route": "/calendar"
   },
@@ -86,10 +82,6 @@
   {
     "label": "Credential Sources",
     "route": "/credential-sources"
-  },
-  {
-    "label": "Customers",
-    "route": "/customers"
   },
   {
     "label": "Daily Activity Report",
@@ -342,10 +334,6 @@
   {
     "label": "HR Reminders",
     "route": "/hrms/reminder-rules"
-  },
-  {
-    "label": "Individual Customer",
-    "route": "/individual-customer-upload"
   },
   {
     "label": "Interview Rounds",

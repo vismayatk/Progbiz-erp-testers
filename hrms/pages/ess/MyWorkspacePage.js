@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess — "My Workspace": the employee's personal ESS landing page. Read-only
+ * /my-workspace — "My Workspace": the employee's personal ESS landing page. Read-only
  * snapshot: 4 KPI tiles (Leave Available | Today's Attendance | Pending
  * Requests | Letters to Acknowledge), a "My Profile" card (Employee Code,
  * Branch, Email, Phone, Reports To, Joined), "Quick Actions" deep-links and
@@ -15,15 +15,15 @@ const { BasePage } = require('../BasePage');
 class MyWorkspacePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess');
+    super(page, 'my-workspace');
 
     // ── "Quick Actions" deep-links (crawl-verified via page-manifest.js) ───
-    this.applyLeaveBtn   = this.button('Apply Leave');     // → /ess/leave
-    this.myAttendanceBtn = this.button('My Attendance');   // → /ess/attendance
-    this.payslipsBtn     = this.button('Payslips');        // → /ess/payslips
+    this.applyLeaveBtn   = this.button('Apply Leave');     // → /my-workspace/leave
+    this.myAttendanceBtn = this.button('My Attendance');   // → /my-workspace/attendance
+    this.payslipsBtn     = this.button('Payslips');        // → /my-workspace/payslips
     // Documents / Letters / Profile Quick Actions were documented in 05_ESS
     // but trace to NO crawl data (ess.json buttons:[] — nav-only recapture);
-    // locators removed until a re-crawl of /ess verifies their accessible names.
+    // locators removed until a re-crawl of /my-workspace verifies their accessible names.
   }
 
   /**

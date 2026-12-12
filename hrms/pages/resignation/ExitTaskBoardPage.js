@@ -22,14 +22,14 @@ async function confirmAction(page, re = /^\s*(complete|waive|yes|confirm|proceed
 }
 
 /**
- * /exit-tasks/{guid} — the per-exit checklist task board (SRS §7.5, FR-20..22).
+ * /exit-actions/{guid} — the per-exit checklist task board (SRS §7.5, FR-20..22).
  * Grid of materialized items (Task | Kind | Owner | Due | Required | Status | Action). HR can
  * Complete / Waive / N-A each item, add ad-hoc items, edit/delete UNSETTLED items. A settled item
  * (Completed / Waived / Not Applicable) is immutable (no edit, no delete) — server-enforced.
  */
 class ExitTaskBoardPage extends BasePage {
   constructor(page) {
-    super(page, 'exit-tasks');
+    super(page, 'exit-actions');
     this.fk = new FormKit(page);
     this._dialogReason = 'Completed by HR (automation test)';
     this._dialogsArmed = false;
@@ -57,7 +57,7 @@ class ExitTaskBoardPage extends BasePage {
     // Cold renders on a degraded tenant sometimes come up as an empty shell — retry the navigation
     // a few times until the content region is actually visible, rather than failing on one load.
     for (let attempt = 1; attempt <= 3; attempt++) {
-      await this.goto(`exit-tasks/${guid}`);
+      await this.goto(`exit-actions/${guid}`);
       if (await this.main.isVisible().catch(() => false)) break;
       await this.page.waitForTimeout(2000);
     }

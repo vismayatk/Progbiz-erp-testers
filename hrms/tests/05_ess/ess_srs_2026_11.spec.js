@@ -7,8 +7,8 @@
  * Driven on the signed-in account's own Self-Service pages. Read-only /
  * non-destructive: panels and modals are opened and asserted, then dismissed;
  * nothing is submitted. Routes captured live 2026-11-10 (My-Workspace sidebar):
- *   /ess/approvals · /ess/requests · /ess/profile · /my-trainings · /my-handover
- *   · /my-onboarding-tasks · /my-probation-reviews · /ess/probation · /ess/attendance
+ *   /my-workspace/approvals · /my-workspace/requests · /my-workspace/profile · /my-trainings · /my-handover
+ *   · /my-onboarding-tasks · /my-probation-reviews · /my-workspace/probation · /my-workspace/attendance
  *
  * Data-dependent items (E9 completed reviews, E10 completed-on column, E11 calendar
  * labels) are guarded by data-presence so the spec stays green on any account.
@@ -26,7 +26,7 @@ test.describe('ESS SRS 2026-11 — E3, E4, E8–E12', () => {
   // ── E3 — My Approvals: three tabs, paging ("Showing…"), search + advanced-filter icon ──
   test('E3 My Approvals shows the three tabs with paging and filters', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/approvals`, { ready: 'table' });
+    await fk.gotoReady(`${BASE}/my-workspace/approvals`, { ready: 'table' });
     const c = content(page);
     for (const tab of ['Awaiting my decision', 'My requests', 'History']) {
       await expect(c.getByText(new RegExp(tab, 'i')).first(), `the "${tab}" tab should be present`).toBeVisible({ timeout: 15000 });
@@ -40,7 +40,7 @@ test.describe('ESS SRS 2026-11 — E3, E4, E8–E12', () => {
   // ── E4 — My Requests: search + Advanced Filters (sort, date range, Actionable only) ──
   test('E4 My Requests exposes search and an Advanced Filters panel', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/requests`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/requests`, { ready: 'h1, h2, h3' });
     const c = content(page);
     await expect(c.locator('input[placeholder*="Search" i]').first(), 'the "Search requests" box should be present').toBeVisible({ timeout: 15000 });
 
@@ -55,7 +55,7 @@ test.describe('ESS SRS 2026-11 — E3, E4, E8–E12', () => {
   // ── E8 — My Profile → Request a Change: emergency-contact Relationship is editable ──
   test('E8 Request a Change lets you edit the emergency contact relationship', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/profile`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/profile`, { ready: 'h1, h2, h3' });
     await content(page).locator('button, a').filter({ hasText: /Request a Change/i }).first().click().catch(() => {});
     const dlg = page.locator('.modal.show, .offcanvas.show, [role="dialog"]').first();
     await expect(dlg, 'the Request-a-Change editor should open').toBeVisible({ timeout: 15000 });
@@ -75,7 +75,7 @@ test.describe('ESS SRS 2026-11 — E3, E4, E8–E12', () => {
       ['my-handover', /Handover/i],
       ['my-onboarding-tasks', /Onboarding Tasks/i],
       ['my-probation-reviews', /Probation Reviews/i],
-      ['ess/probation', /Probation/i],
+      ['my-workspace/probation', /Probation/i],
     ];
     for (const [route, label] of pages) {
       await fk.gotoReady(`${BASE}/${route}`, { ready: 'h1, h2, h3', tries: 2 }).catch(() => {});
@@ -118,7 +118,7 @@ test.describe('ESS SRS 2026-11 — E3, E4, E8–E12', () => {
   // ── E11 — My Attendance calendar renders (holiday/LOP labels are data-guarded) ──
   test('E11 My Attendance calendar renders', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/attendance`, { ready: 'h1, h2, h3' });
+    await fk.gotoReady(`${BASE}/my-workspace/attendance`, { ready: 'h1, h2, h3' });
     await expect(content(page).getByText(/Attendance|Calendar/i).first(),
       'the attendance calendar should render').toBeVisible({ timeout: 15000 });
     // "Worked on Holiday" / Loss-of-Pay names only appear on matching days — asserted when present.

@@ -29,7 +29,7 @@ test.describe('Referral SRS 2026-11 — E6 payout gating & E7 open positions', (
   // ── E7 — Open Positions: posting age + Newest/Oldest sort (+ Stale badge when present) ──
   test('E7 Refer & Earn Open Positions show posting age and a Newest/Oldest sort', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/referral`, { ready: 'select' });
+    await fk.gotoReady(`${BASE}/my-workspace/referral`, { ready: 'select' });
     const c = content(page);
     await expect(c.getByText(/Open Position/i).first(), 'the Open Positions list should be shown').toBeVisible({ timeout: 20000 });
 
@@ -63,7 +63,7 @@ test.describe('Referral SRS 2026-11 — E6 payout gating & E7 open positions', (
   // ── E6 — Reward payout gated to probation completion (non-destructive) ──
   test('E6 a referral reward is gated to probation completion with an override reason', async ({ page }) => {
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/referral/admin`, { ready: /Referral|Dashboard|Submitted|Manage/i });
+    await fk.gotoReady(`${BASE}/my-workspace/referral/admin`, { ready: /Referral|Dashboard|Submitted|Manage/i });
     const list = content(page);
 
     // Open referral detail pages (Manage) until one shows a reward still awaiting probation.
@@ -73,7 +73,7 @@ test.describe('Referral SRS 2026-11 — E6 payout gating & E7 open positions', (
 
     let found = false;
     for (let i = 0; i < count && !found; i++) {
-      await fk.gotoReady(`${BASE}/ess/referral/admin`, { ready: /Manage|Referral/i, tries: 1 });
+      await fk.gotoReady(`${BASE}/my-workspace/referral/admin`, { ready: /Manage|Referral/i, tries: 1 });
       await content(page).locator('a, button').filter({ hasText: /Manage|View|Detail/i }).nth(i).click().catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
       await page.waitForTimeout(2000);

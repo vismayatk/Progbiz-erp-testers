@@ -15,7 +15,7 @@
  * ACTOR: everything runs as the admin `amit`, who has WfhSetup + WfhManagement and (granted
  * 2026-10-31) access to the ESS Work From Home page — so amit is also the employee for the ESS
  * life cycle (a real employee record, Mon–Fri shift). Regular employees (e.g. the run employee)
- * are still denied /ess/wfh on this tenant, so the on-behalf add targets the run employee while the
+ * are still denied /my-workspace/wfh on this tenant, so the on-behalf add targets the run employee while the
  * self-service apply/revert run as amit.
  *
  * Run ONLY this module, headed:
@@ -141,24 +141,24 @@ test('Work From Home — full module walk (setup → ESS → approval → HR add
 
     // ── 2. ASSIGNMENTS (WfhSetup) — assign On request to the ESS employee ──────
     // Prefer the REAL two-actor pattern: assign to the run employee, then log in AS that employee
-    // to apply. The run employee is still gated out of /ess/wfh on this tenant, so fall back to
+    // to apply. The run employee is still gated out of /my-workspace/wfh on this tenant, so fall back to
     // amit (who has ESS access) until the Employee role is granted the ESS Work From Home
     // permission — at which point this automatically switches to the true per-employee login.
     const asg = new WfhAssignmentsPage(page);
     let essActor = { name: AMIT.name, target: AMIT.target, creds: null, real: false };
-    await step('ESS actor — does the run employee have /ess/wfh access? (decides login path)', async () => {
+    await step('ESS actor — does the run employee have /my-workspace/wfh access? (decides login path)', async () => {
       if (!runEmp) { gaps.push({ label: 'ESS actor', route: 'ess/wfh', state: 'No run-employee.json — using amit' }); return; }
       let ok = false;
       try {
         ok = await withUser(browser, testInfo, { username: runEmp.username, password: runEmp.code }, async (ep) => {
-          await ep.goto(`${BASE}/ess/wfh`, { waitUntil: 'domcontentloaded' });
+          await ep.goto(`${BASE}/my-workspace/wfh`, { waitUntil: 'domcontentloaded' });
           await ep.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
           await ep.waitForTimeout(2000);
           return !/Access Denied|don't have Permission/i.test((await ep.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' '));
         });
       } catch { ok = false; }
       if (ok) { essActor = { name: runEmp.display, target: `[${runEmp.code}]`, creds: { username: runEmp.username, password: runEmp.code }, real: true }; }
-      console.log(`  → ESS will run as ${essActor.name}${essActor.real ? ' (real employee login)' : ' (amit fallback — employee /ess/wfh gated)'}`);
+      console.log(`  → ESS will run as ${essActor.name}${essActor.real ? ' (real employee login)' : ' (amit fallback — employee /my-workspace/wfh gated)'}`);
     });
     // Run a function in the ESS actor's session: the employee's own login, else the admin page.
     const runEss = fn => essActor.creds ? withUser(browser, testInfo, essActor.creds, fn) : fn(page);

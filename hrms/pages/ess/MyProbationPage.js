@@ -3,7 +3,7 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /ess/probation — "My Probation": the employee's read-only view of their own
+ * /my-workspace/probation — "My Probation": the employee's read-only view of their own
  * probation status and review checkpoints (mirrors admin /hrms/probation).
  * LAZY page. For a confirmed employee (the crawl user Vismaya/PB1053 is
  * Confirmed) the panel shows only the documented empty state:
@@ -14,7 +14,7 @@ const { BasePage } = require('../BasePage');
 class MyProbationPage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/probation');
+    super(page, 'my-workspace/probation');
 
     // Documented confirmed-employee empty state.
     this.notOnProbationState = this.main.locator('text=You are not currently on probation.').first();

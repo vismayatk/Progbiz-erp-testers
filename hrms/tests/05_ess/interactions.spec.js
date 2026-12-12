@@ -17,7 +17,7 @@
  * Submit Request is ever clicked — final-submit buttons are exposed by the
  * POMs for visibility assertions only. Empty-state assertions are conditional
  * where later data entry could legitimately populate the grid.
- * No page in this group has page-level tabs (the tabs captured on /ess are the
+ * No page in this group has page-level tabs (the tabs captured on /my-workspace are the
  * global top nav), so there are no tab-switch tests.
  */
 const { test, expect } = require('@playwright/test');
@@ -34,15 +34,15 @@ const { MyLettersPage }    = require('../../pages/ess/MyLettersPage');
 const { MyPayslipsPage }   = require('../../pages/ess/MyPayslipsPage');
 const { MyProbationPage }  = require('../../pages/ess/MyProbationPage');
 
-// ── /ess ─────────────────────────────────────────────────────────────────────
+// ── /my-workspace ─────────────────────────────────────────────────────────────────────
 
-test.describe('ess: /ess (My Workspace)', () => {
+test.describe('ess: /my-workspace (My Workspace)', () => {
   test('dashboard renders its KPI tiles, profile card and Quick Actions', async ({ page }) => {
     const po = new MyWorkspacePage(page);
     await po.goto();   // LAZY — waitReady() clears "Loading your workspace…"
     // KPI-tile labels and the "Employee Code" profile card are DOC-SOURCED and
     // crawl-UNVERIFIED (ess.json recapture caught only the global nav) — soft
-    // checks until a re-crawl of /ess confirms the dashboard body text.
+    // checks until a re-crawl of /my-workspace confirms the dashboard body text.
     for (const tile of ['Leave Available', "Today's Attendance", 'Pending Requests', 'Letters to Acknowledge']) {
       expect.soft(await po.hasKpiTile(tile), `KPI tile "${tile}" (doc-sourced, crawl-unverified)`).toBeTruthy();
     }
@@ -53,18 +53,18 @@ test.describe('ess: /ess (My Workspace)', () => {
     await expect(po.payslipsBtn,     'Quick Action "Payslips"').toBeVisible();
   });
 
-  test('Quick Action "Apply Leave" deep-links to /ess/leave', async ({ page }) => {
+  test('Quick Action "Apply Leave" deep-links to /my-workspace/leave', async ({ page }) => {
     const po = new MyWorkspacePage(page);
     await po.goto();
     await po.openQuickAction('Apply Leave');   // pure navigation — no data touched
-    expect(page.url(), 'landed on the My Leave hub').toContain('/ess/leave');
+    expect(page.url(), 'landed on the My Leave hub').toContain('/my-workspace/leave');
     expect(page.url()).not.toContain('/login');
   });
 });
 
-// ── /ess/profile ─────────────────────────────────────────────────────────────
+// ── /my-workspace/profile ─────────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/profile (My Profile)', () => {
+test.describe('ess: /my-workspace/profile (My Profile)', () => {
   test('Request A Change form exposes its crawled fields (nothing submitted)', async ({ page }) => {
     const po = new MyProfilePage(page);
     await po.goto();
@@ -81,18 +81,18 @@ test.describe('ess: /ess/profile (My Profile)', () => {
     expect(await po.hasOverviewField('Employee Code'), 'Overview "Employee Code"').toBeTruthy();
   });
 
-  test('View My Requests navigates to /ess/requests (read-only)', async ({ page }) => {
+  test('View My Requests navigates to /my-workspace/requests (read-only)', async ({ page }) => {
     const po = new MyProfilePage(page);
     await po.goto();
     await po.openMyRequests();   // navigation only — no change request is raised
-    expect(page.url(), 'landed on My Requests').toContain('/ess/requests');
+    expect(page.url(), 'landed on My Requests').toContain('/my-workspace/requests');
     expect(page.url()).not.toContain('/login');
   });
 });
 
-// ── /ess/requests ────────────────────────────────────────────────────────────
+// ── /my-workspace/requests ────────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/requests (My Requests)', () => {
+test.describe('ess: /my-workspace/requests (My Requests)', () => {
   test('fresh account shows the documented empty state', async ({ page }) => {
     const po = new MyRequestsPage(page);
     await po.goto();
@@ -108,9 +108,9 @@ test.describe('ess: /ess/requests (My Requests)', () => {
   });
 });
 
-// ── /ess/leave ───────────────────────────────────────────────────────────────
+// ── /my-workspace/leave ───────────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/leave (My Leave)', () => {
+test.describe('ess: /my-workspace/leave (My Leave)', () => {
   test('Apply For Leave form exposes its crawled fields (nothing submitted)', async ({ page }) => {
     const po = new MyLeavePage(page);
     await po.goto();
@@ -182,9 +182,9 @@ test.describe('ess: /my-handover (ESS Handover)', () => {
   });
 });
 
-// ── /ess/attendance ──────────────────────────────────────────────────────────
+// ── /my-workspace/attendance ──────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/attendance (My Attendance)', () => {
+test.describe('ess: /my-workspace/attendance (My Attendance)', () => {
   test('Show date-range re-renders the history grid', async ({ page }) => {
     const po = new MyAttendancePage(page);
     await po.goto();
@@ -222,9 +222,9 @@ test.describe('ess: /ess/attendance (My Attendance)', () => {
   });
 });
 
-// ── /ess/locations ───────────────────────────────────────────────────────────
+// ── /my-workspace/locations ───────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/locations (My Work Locations)', () => {
+test.describe('ess: /my-workspace/locations (My Work Locations)', () => {
   test('Add A Work Location form exposes its fields (never submitted)', async ({ page }) => {
     const po = new MyLocationsPage(page);
     await po.goto();
@@ -260,9 +260,9 @@ test.describe('ess: /ess/locations (My Work Locations)', () => {
   });
 });
 
-// ── /ess/documents ───────────────────────────────────────────────────────────
+// ── /my-workspace/documents ───────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/documents (Self Service Documents)', () => {
+test.describe('ess: /my-workspace/documents (Self Service Documents)', () => {
   test('Upload A Document form exposes its fields incl. file input (never uploaded)', async ({ page }) => {
     const po = new MyDocumentsPage(page);
     await po.goto();
@@ -290,9 +290,9 @@ test.describe('ess: /ess/documents (Self Service Documents)', () => {
   });
 });
 
-// ── /ess/letters ─────────────────────────────────────────────────────────────
+// ── /my-workspace/letters ─────────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/letters (Self Service Letters)', () => {
+test.describe('ess: /my-workspace/letters (Self Service Letters)', () => {
   test('both cards render with their documented empty states', async ({ page }) => {
     const po = new MyLettersPage(page);
     await po.goto();
@@ -313,9 +313,9 @@ test.describe('ess: /ess/letters (Self Service Letters)', () => {
   });
 });
 
-// ── /ess/payslips ────────────────────────────────────────────────────────────
+// ── /my-workspace/payslips ────────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/payslips (Self Service Payslips)', () => {
+test.describe('ess: /my-workspace/payslips (Self Service Payslips)', () => {
   test('Show <year> re-renders the payslips grid', async ({ page }) => {
     const po = new MyPayslipsPage(page);
     await po.goto();
@@ -340,9 +340,9 @@ test.describe('ess: /ess/payslips (Self Service Payslips)', () => {
   });
 });
 
-// ── /ess/probation ───────────────────────────────────────────────────────────
+// ── /my-workspace/probation ───────────────────────────────────────────────────────────
 
-test.describe('ess: /ess/probation (My Probation)', () => {
+test.describe('ess: /my-workspace/probation (My Probation)', () => {
   test('confirmed employee sees the documented not-on-probation state', async ({ page }) => {
     const po = new MyProbationPage(page);
     await po.goto();   // LAZY — waitReady() clears the loading placeholder

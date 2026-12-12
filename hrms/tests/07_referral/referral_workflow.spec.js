@@ -3,9 +3,9 @@
 /**
  * Referral Program — positive workflow (single serial run).
  *
- *   RF1 Submit a referral      (REF-001)  /ess/referral → Refer a Candidate
- *   RF2 View own referral      (REF-002)  /ess/referral → My Referrals
- *   RF3 Admin reviews referral (REF-003)  /ess/referral/admin  (+ discovery log)
+ *   RF1 Submit a referral      (REF-001)  /my-workspace/referral → Refer a Candidate
+ *   RF2 View own referral      (REF-002)  /my-workspace/referral → My Referrals
+ *   RF3 Admin reviews referral (REF-003)  /my-workspace/referral/admin  (+ discovery log)
  *   RF4 Into recruitment       (REF-004)  Manage → assign opening → Accept & add to pipeline
  *                                          → candidate in the register (Source Referral)
  *   RF5 Track: interview       (REF-005)  round → schedule → evaluation; referral follows the ATS stage
@@ -31,7 +31,7 @@ const BASE = process.env.HRMS_BASE_URL || 'https://hrms-test.progbiz.in';
 
 /** True when a referral for this exact full name already exists (admin list search). */
 async function referralNameTaken(page, fk, fullName) {
-  await fk.gotoReady(`${BASE}/ess/referral/admin`, { ready: /Referral|Dashboard|Submitted|Manage/i });
+  await fk.gotoReady(`${BASE}/my-workspace/referral/admin`, { ready: /Referral|Dashboard|Submitted|Manage/i });
   const search = page.locator('input[placeholder*="Search" i]').first();
   await expect(search, 'the referral admin search box should be visible').toBeVisible({ timeout: 20000 });
   await search.fill(fullName);
@@ -79,7 +79,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
       useNewPerson();
     }
     expect(await taken(), `"${rf.name}" should be new to Referrals and Recruitment`).toBe(false);
-    await fk.gotoReady(`${BASE}/ess/referral`, { ready: /Refer a Candidate/i });
+    await fk.gotoReady(`${BASE}/my-workspace/referral`, { ready: /Refer a Candidate/i });
     await page.locator('a, button, [role="button"]').filter({ hasText: /Refer a Candidate/i }).first().click();
     await page.waitForTimeout(1500);
     const form = await fk.scope({ ready: '#ref-phone' });
@@ -104,7 +104,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
     await expect(submit, 'the "Submit Referral" button should be visible').toBeVisible();
     await submit.scrollIntoViewIfNeeded().catch(() => {});
     await submit.click();
-    await page.waitForURL(/\/ess\/referral\/detail\//i, { timeout: 25000 });
+    await page.waitForURL(/\/my-workspace\/referral\/detail\//i, { timeout: 25000 });
     rf.submitVia = 'detail-redirect';
     console.log(`  ✅ RF1 referral submitted (${rf.submitVia})`);
   });
@@ -112,7 +112,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
   test('RF2 — the referrer can see the submitted referral (REF-002)', async ({ page }) => {
     test.setTimeout(90_000);
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/referral`, { ready: /My Referrals|Total Referred|Refer a Candidate/i });
+    await fk.gotoReady(`${BASE}/my-workspace/referral`, { ready: /My Referrals|Total Referred|Refer a Candidate/i });
     // "My Referrals" view.
     const myTab = page.locator('a, button, [role="tab"], [role="button"]').filter({ hasText: /My Referrals/i }).first();
     if (await myTab.count()) { await myTab.click(); await page.waitForTimeout(2000); }
@@ -123,7 +123,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
   test('RF3 — admin sees the referral and can act on it (REF-003) + capture controls', async ({ page }) => {
     test.setTimeout(120_000);
     const fk = new FormKit(page);
-    await fk.gotoReady(`${BASE}/ess/referral/admin`, { ready: /Referral|Dashboard|Submitted|Manage/i });
+    await fk.gotoReady(`${BASE}/my-workspace/referral/admin`, { ready: /Referral|Dashboard|Submitted|Manage/i });
     await page.waitForTimeout(1500);
 
     const search = page.locator('input[placeholder*="Search" i], input[placeholder*="name" i]').first();
@@ -146,7 +146,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
 
   /** Admin list → search this run's referral by e-mail → its row text (status, reward). */
   async function adminRowText(page, fk) {
-    await fk.gotoReady(`${BASE}/ess/referral/admin`, { ready: 'input[placeholder="Candidate, email or referrer"]' });
+    await fk.gotoReady(`${BASE}/my-workspace/referral/admin`, { ready: 'input[placeholder="Candidate, email or referrer"]' });
     const search = page.getByPlaceholder(/Candidate, email or referrer/i).first();
     await expect(search, 'the referral admin search box should be visible').toBeVisible({ timeout: 20000 });
     await search.fill(rf.email);
@@ -161,7 +161,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
     if (!rf.detailUrl) {
       const { row } = await adminRowText(page, fk);
       await row.locator('a, button').filter({ hasText: /Manage/i }).first().click();
-      await page.waitForURL(/\/ess\/referral\/admin\/detail\//, { timeout: 20000 });
+      await page.waitForURL(/\/my-workspace\/referral\/admin\/detail\//, { timeout: 20000 });
       rf.detailUrl = page.url();
     } else {
       await fk.gotoReady(rf.detailUrl, { ready: 'input[placeholder="Note (optional)"]' });
@@ -267,7 +267,7 @@ test.describe.serial('Referral Program — refer → view → admin review', () 
 
   // Reward: "A reward is raised automatically when the candidate is hired." Positive scope stops
   // at the raised (Pending) reward — approving / paying it is a payout and is never automated, and
-  // the shared Reward Policy (/ess/referral/admin/policy) is never edited.
+  // the shared Reward Policy (/my-workspace/referral/admin/policy) is never edited.
   test('RF7 — a referral reward is raised on hiring (REF-006)', async ({ page }) => {
     test.setTimeout(150_000);
     const fk = new FormKit(page);

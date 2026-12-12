@@ -320,15 +320,22 @@ module.exports = {
     await page.goto(`${BASE}/approval/config`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
 
-    await page.getByPlaceholder('e.g. Long Leave Approval').first().fill(name);
+    // The create form now lives in a "New Workflow" offcanvas (the older build showed it inline, so
+    // the name input was visible on load). Open the offcanvas before filling.
+    await page.locator('button, a, [role="button"]').filter({ hasText: /^\s*New Workflow\s*$/i }).first().click();
+    const nameInput = page.getByPlaceholder('e.g. Long Leave Approval').first();
+    await expect(nameInput, 'the New Workflow form should open').toBeVisible({ timeout: 15000 });
+    await nameInput.fill(name);
     const typeSel = page.locator('select').filter({ has: page.locator('option', { hasText: '-- Select type --' }) }).first();
     await typeSel.selectOption({ label: 'Leave Request' });
 
     // Add one approval level = the employee's Report Person (no secondary picker needed).
-    await page.locator('button, a, [role="button"]').filter({ hasText: /\+\s*Add level/i }).first().click();
-    const approverSel = page.locator('select').filter({ has: page.locator('option', { hasText: '-- Select approver --' }) }).first();
-    await expect(approverSel, 'a level row with an approver select was added').toBeVisible({ timeout: 10000 });
-    await approverSel.selectOption({ label: 'Report Person' });
+    await page.locator('button, a, [role="button"]').filter({ hasText: /\+?\s*Add level/i }).first().click();
+    // The redesigned level row chooses the approver KIND with buttons (Report Person / Designation /
+    // User Level / Specific Employee), not a <select> with "-- Select approver --".
+    const reportPersonBtn = page.locator('button.ac-kind, button').filter({ hasText: /^\s*Report Person\s*$/i }).first();
+    await expect(reportPersonBtn, 'the Level 1 approver choices (Report Person) should render').toBeVisible({ timeout: 10000 });
+    await reportPersonBtn.click();
 
     // Save the workflow and accept any confirm.
     await page.locator('button, a, [role="button"]').filter({ hasText: /Save Workflow/i }).first().click();

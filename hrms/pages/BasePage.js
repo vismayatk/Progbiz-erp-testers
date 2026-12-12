@@ -23,7 +23,12 @@ class BasePage {
     this.main       = page.locator('main, .main-content, [class*="content-wrapper" i], [class*="page-content" i]')
                           .filter({ hasNot: page.locator('aside, [class*="app-sidebar" i], [class*="side-menu" i]') })
                           .first();
-    this.pageTitle  = this.main.locator('h1, .page-title, [class*="page-header" i] h2, h2').first();
+    // Current build renders the page title in a TOPBAR (<h1 class="topbar-page-title">) that sits
+    // OUTSIDE .main-content, so a main-scoped lookup finds nothing. Prefer the topbar title and fall
+    // back to a heading inside the content area for older/other layouts.
+    this.pageTitle  = page.locator('h1.topbar-page-title, [class*="topbar-page-title" i]')
+                          .or(this.main.locator('h1, .page-title, [class*="page-header" i] h2, h2'))
+                          .first();
     this.breadcrumb = this.main.locator('.breadcrumb, [class*="breadcrumb" i], nav[aria-label="breadcrumb"]').first();
     // First visible data grid on the page
     this.grid       = this.main.locator('table').first();

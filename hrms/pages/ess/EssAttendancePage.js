@@ -4,7 +4,7 @@ const { expect } = require('@playwright/test');
 const { BasePage } = require('../BasePage');
 
 /**
- * My Workspace › Attendance (/ess/attendance), › Shift (/ess/my-shift), › Locations (/ess/locations)
+ * My Workspace › Attendance (/my-workspace/attendance), › Shift (/my-workspace/my-shift), › Locations (/my-workspace/locations)
  * for the SIGNED-IN user. (MyAttendancePage.js serves the older smoke suite.)
  *
  * Verified on hrms-test, 24 Oct 2026:
@@ -28,7 +28,7 @@ const { BasePage } = require('../BasePage');
 class EssAttendancePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
-    super(page, 'ess/attendance');
+    super(page, 'my-workspace/attendance');
     this.addRequestBtn = page.getByRole('button', { name: 'Add Request' });
     this.myLocationsBtn = page.locator('.main-content').getByRole('link', { name: 'My Locations' })
       .or(page.locator('.main-content').getByRole('button', { name: 'My Locations' }));

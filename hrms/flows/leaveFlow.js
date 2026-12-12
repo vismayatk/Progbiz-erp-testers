@@ -105,7 +105,12 @@ async function applyOnBehalf(page, code, day, typeName = 'Casual Leave') {
   await fk.setInput(page.getByText(/Start Date \*/i).first().locator('xpath=following::input[@type="date"][1]'), day, 'Start Date');
   await fk.setInput(page.getByText(/End Date \*/i).first().locator('xpath=following::input[@type="date"][1]'), day, 'End Date');
   await fk.setInput(page.locator('#onbehalf-reason'), 'Personal work — applied by HR on the employee\'s behalf', 'Reason');
-  await page.locator('button, a.btn').filter({ hasText: /Apply and Approve/i }).first().click();
+  // The form enables "Apply and Approve" once it is valid (client-side, debounced) — wait for it so a
+  // fractional-second validation lag is not read as a dead button. A permanently-disabled button means
+  // the employee has no balance for this type (e.g. a reused employee whose days are spent).
+  const applyBtn = page.locator('button, a.btn').filter({ hasText: /Apply and Approve/i }).first();
+  await expect(applyBtn, `"Apply and Approve" should enable once valid — if it stays disabled, ${typeName} has no available balance for this employee`).toBeEnabled({ timeout: 15000 });
+  await applyBtn.click();
   // SweetAlert: confirm, then the result — fail loudly on a refusal.
   let said = '';
   const deadline = Date.now() + 25000;

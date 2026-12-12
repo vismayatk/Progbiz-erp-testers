@@ -330,10 +330,12 @@ module.exports = {
     await typeSel.selectOption({ label: 'Leave Request' });
 
     // Add one approval level = the employee's Report Person (no secondary picker needed).
-    await page.locator('button, a, [role="button"]').filter({ hasText: /\+\s*Add level/i }).first().click();
-    const approverSel = page.locator('select').filter({ has: page.locator('option', { hasText: '-- Select approver --' }) }).first();
-    await expect(approverSel, 'a level row with an approver select was added').toBeVisible({ timeout: 10000 });
-    await approverSel.selectOption({ label: 'Report Person' });
+    await page.locator('button, a, [role="button"]').filter({ hasText: /\+?\s*Add level/i }).first().click();
+    // The redesigned level row chooses the approver KIND with buttons (Report Person / Designation /
+    // User Level / Specific Employee), not a <select> with "-- Select approver --".
+    const reportPersonBtn = page.locator('button.ac-kind, button').filter({ hasText: /^\s*Report Person\s*$/i }).first();
+    await expect(reportPersonBtn, 'the Level 1 approver choices (Report Person) should render').toBeVisible({ timeout: 10000 });
+    await reportPersonBtn.click();
 
     // Save the workflow and accept any confirm.
     await page.locator('button, a, [role="button"]').filter({ hasText: /Save Workflow/i }).first().click();

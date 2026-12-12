@@ -23,8 +23,10 @@ function futureWeekdayISO(days = 14) {
 
 /** Select an employee in an async-loading on-behalf dropdown (options stream in). */
 async function selectOnBehalfEmployee(page, nameRe) {
-  const sel = page.getByText(/Employee \*/i).first().locator('xpath=following::select[1]');
-  await expect(sel, 'the on-behalf Employee select should render').toBeVisible({ timeout: 20000 });
+  // Anchor on the picker's own "Choose employee" option rather than an xpath from the label — robust
+  // to the current build's layout (filter selects above it) and to a slow employee-list load.
+  const sel = page.locator('select').filter({ has: page.locator('option', { hasText: /Choose employee/i }) }).first();
+  await expect(sel, 'the on-behalf Employee select should render').toBeVisible({ timeout: 30000 });
   await expect.poll(async () => (await sel.locator('option').count()), { timeout: 20000, message: 'employee options should load' }).toBeGreaterThan(5);
   const opt = (await sel.locator('option').allTextContents()).find(t => nameRe.test(t));
   expect(opt, `an on-behalf option matching ${nameRe}`).toBeTruthy();

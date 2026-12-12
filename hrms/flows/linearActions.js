@@ -320,7 +320,12 @@ module.exports = {
     await page.goto(`${BASE}/approval/config`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
 
-    await page.getByPlaceholder('e.g. Long Leave Approval').first().fill(name);
+    // The create form now lives in a "New Workflow" offcanvas (the older build showed it inline, so
+    // the name input was visible on load). Open the offcanvas before filling.
+    await page.locator('button, a, [role="button"]').filter({ hasText: /^\s*New Workflow\s*$/i }).first().click();
+    const nameInput = page.getByPlaceholder('e.g. Long Leave Approval').first();
+    await expect(nameInput, 'the New Workflow form should open').toBeVisible({ timeout: 15000 });
+    await nameInput.fill(name);
     const typeSel = page.locator('select').filter({ has: page.locator('option', { hasText: '-- Select type --' }) }).first();
     await typeSel.selectOption({ label: 'Leave Request' });
 

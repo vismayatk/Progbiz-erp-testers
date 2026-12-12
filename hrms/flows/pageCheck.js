@@ -88,13 +88,19 @@ async function checkPage(page, entry) {
     // left guard so a stray off-canvas element doesn't count.
     const inNav = e => !!e.closest('nav, aside, [class*="sidebar" i], [class*="side-nav" i], [class*="side-menu" i]');
     const ok = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left > 60 && !inNav(e); };
-    const prefer = [...document.querySelectorAll('.page-title, h1, h2')].find(e => ok(e) && txt(e));
+    // Current build renders the page title in a TOPBAR (<h1 class="topbar-page-title">); prefer it,
+    // then any content heading, then a card title.
+    const prefer = [...document.querySelectorAll('.topbar-page-title, [class*="topbar-page-title" i], .page-title, h1, h2')].find(e => ok(e) && txt(e));
     if (prefer) return txt(prefer).slice(0, 80);
     const any = [...document.querySelectorAll('h3, h4, h5, .card-title, .breadcrumb')].find(e => ok(e) && txt(e));
-    return any ? txt(any).slice(0, 80) : '';
+    if (any) return txt(any).slice(0, 80);
+    // Last resort: the breadcrumb's final crumb names the page even before the title paints.
+    const crumbs = [...document.querySelectorAll('.breadcrumb li, [class*="breadcrumb" i] li, [class*="breadcrumb" i] a')].filter(e => ok(e) && txt(e));
+    return crumbs.length ? txt(crumbs[crumbs.length - 1]).slice(0, 80) : '';
   });
   let heading = await readHeading();
-  for (let waited = 0; !heading && waited < 20000; waited += 1000) {
+  // The Blazor tenant can paint the topbar/title a long beat late under load — poll generously.
+  for (let waited = 0; !heading && waited < 40000; waited += 1000) {
     await page.waitForTimeout(1000);
     heading = await readHeading();
   }

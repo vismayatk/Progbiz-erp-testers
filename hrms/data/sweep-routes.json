@@ -32,10 +32,6 @@
     "route": "/attendance-import"
   },
   {
-    "label": "Attendance Report Pack",
-    "route": "/attendance-report-pack"
-  },
-  {
     "label": "Reprocess Attendance",
     "route": "/attendance-reprocess"
   },
@@ -92,10 +88,6 @@
     "route": "/credential-sources"
   },
   {
-    "label": "Daily Activity Report",
-    "route": "/daily-activity-report"
-  },
-  {
     "label": "Delegated Tasks",
     "route": "/delegated-tasks"
   },
@@ -122,10 +114,6 @@
   {
     "label": "Custom Fields",
     "route": "/dynamic-fields"
-  },
-  {
-    "label": "Custom Reports",
-    "route": "/dynamic-list"
   },
   {
     "label": "Email Templates",
@@ -166,10 +154,6 @@
   {
     "label": "Exit Reasons",
     "route": "/exit-reasons"
-  },
-  {
-    "label": "Exit Reports",
-    "route": "/exit-reports"
   },
   {
     "label": "Exit Type Settings",
@@ -244,14 +228,6 @@
     "route": "/hrms/probation"
   },
   {
-    "label": "Probation Report",
-    "route": "/hrms/probation-report"
-  },
-  {
-    "label": "Probation Review Report",
-    "route": "/hrms/probation-review-report"
-  },
-  {
     "label": "Probation Templates",
     "route": "/hrms/probation-templates"
   },
@@ -314,10 +290,6 @@
   {
     "label": "Leave Policy",
     "route": "/leave-policy"
-  },
-  {
-    "label": "Leave Reports",
-    "route": "/leave-reports"
   },
   {
     "label": "Leave Types",
@@ -492,20 +464,8 @@
     "route": "/offer-list"
   },
   {
-    "label": "Onboarded Employees Report",
-    "route": "/onboarded-employees-report"
-  },
-  {
-    "label": "Hold & Dropped Report",
-    "route": "/onboarding-hold-dropped"
-  },
-  {
     "label": "Onboarding Pipeline",
     "route": "/onboarding-pipeline"
-  },
-  {
-    "label": "Onboarding Task Report",
-    "route": "/onboarding-task-report"
   },
   {
     "label": "Onboarding Templates",
@@ -612,10 +572,6 @@
     "route": "/payroll/regime-comparison"
   },
   {
-    "label": "Payroll Report Pack",
-    "route": "/payroll/reports"
-  },
-  {
     "label": "Payroll Runs",
     "route": "/payroll/runs"
   },
@@ -672,10 +628,6 @@
     "route": "/policies"
   },
   {
-    "label": "Policy Analytics",
-    "route": "/policy-analytics"
-  },
-  {
     "label": "Policy Audit Trail",
     "route": "/policy-audit"
   },
@@ -698,10 +650,6 @@
   {
     "label": "Regulations & Gaps",
     "route": "/policy-regulations"
-  },
-  {
-    "label": "Policy Reports",
-    "route": "/policy-reports"
   },
   {
     "label": "Policy Settings",
@@ -746,10 +694,6 @@
   {
     "label": "Reminders",
     "route": "/reminders"
-  },
-  {
-    "label": "Reports",
-    "route": "/reports"
   },
   {
     "label": "Job Requisitions",
@@ -804,10 +748,6 @@
     "route": "/token-wallet"
   },
   {
-    "label": "Training Assessment Report",
-    "route": "/training-assessment-report"
-  },
-  {
     "label": "Training Courses",
     "route": "/training-courses"
   },
@@ -842,10 +782,6 @@
   {
     "label": "Work From Home Policies",
     "route": "/wfh-policies"
-  },
-  {
-    "label": "Work From Home Report",
-    "route": "/wfh-report"
   },
   {
     "label": "Work From Home Approval",

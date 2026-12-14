@@ -17,13 +17,21 @@ class MyWorkspacePage extends BasePage {
   constructor(page) {
     super(page, 'my-workspace');
 
-    // ── "Quick Actions" deep-links (crawl-verified via page-manifest.js) ───
-    this.applyLeaveBtn   = this.button('Apply Leave');     // → /my-workspace/leave
-    this.myAttendanceBtn = this.button('My Attendance');   // → /my-workspace/attendance
-    this.payslipsBtn     = this.button('Payslips');        // → /my-workspace/payslips
-    // Documents / Letters / Profile Quick Actions were documented in 05_ESS
-    // but trace to NO crawl data (ess.json buttons:[] — nav-only recapture);
-    // locators removed until a re-crawl of /my-workspace verifies their accessible names.
+    // ── "Quick Actions" deep-links ────────────────────────────────────────
+    // Redesigned build: hero buttons (a.btn) AND plain anchor tiles (e.g. the
+    // "Payslips" leave-tile is a bare <a>), so match any content-area link/button
+    // by its exact accessible name rather than requiring the .btn class.
+    this.applyLeaveBtn   = this.navItem('Apply Leave');     // → /my-workspace/leave
+    this.myAttendanceBtn = this.navItem('My Attendance');   // → /my-workspace/attendance
+    this.payslipsBtn     = this.navItem('Payslips');        // → /my-workspace/payslips (tile)
+  }
+
+  /** A content-area link OR button with an exact accessible name (quick-action tiles are bare <a>). */
+  navItem(name) {
+    const { escapeRe } = require('../BasePage');
+    return this.main.locator('a, button, [role="button"]')
+      .filter({ hasText: new RegExp(`^\\s*${escapeRe(name)}\\s*$`, 'i') })
+      .first();
   }
 
   /**
@@ -40,9 +48,9 @@ class MyWorkspacePage extends BasePage {
    */
   hasProfileCard() { return this.containsText('Employee Code'); }
 
-  /** Click a Quick Action by its crawled name (pure navigation — no data touched). */
+  /** Click a Quick Action by its name (pure navigation — no data touched). */
   async openQuickAction(name) {
-    await this.button(name).click();
+    await this.navItem(name).click();
     await this.waitReady();
   }
 }

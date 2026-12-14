@@ -30,8 +30,8 @@ class MyLettersPage extends BasePage {
   /** True when the grid shows "No letters published to you.". */
   hasNoPublishedLetters() { return this.containsText('No letters published to you.'); }
 
-  /** True when the "Request A Letter / Certificate" card rendered. */
-  hasRequestCard() { return this.containsText('Request A Letter / Certificate'); }
+  /** True when the "Request a Letter" card/launcher rendered. */
+  hasRequestCard() { return this.containsText('Request a Letter'); }
 
   /** "Published Letters" row count (the empty state renders as a single message row). */
   rowCount() { return this.gridRows.count(); }

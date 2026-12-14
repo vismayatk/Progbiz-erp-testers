@@ -20,15 +20,30 @@ class MyDocumentsPage extends BasePage {
   constructor(page) {
     super(page, 'my-workspace/documents');
 
-    // ── "Upload A Document" form (crawled input order) ─────────────────────
-    this.documentTypeSelect = this.main.locator('select').first();               // "-- Select --"
-    this.numberInput        = this.main.locator('input[type="text"]').first();   // Number
-    this.expiryInput        = this.main.locator('input[type="date"]').first();   // Expiry
-    this.fileInput          = this.main.locator('input[type="file"]').first();   // File
-    this.uploadBtn          = this.button('Upload');   // final submit — never clicked by tests
+    // Redesigned build (re-synced 2026-12): the form opens in an "Upload Document"
+    // OFFCANVAS (Category → Document Type → Document Number → Expiry → no-expiry →
+    // Issuing Authority → File (front)* → Back side → Description → Upload).
+    this.uploadLauncher = this.button('Upload');   // opens the Upload offcanvas
+    this.uploadOffcanvas = page.locator('.offcanvas.show, .modal.show, [role="dialog"]:not([aria-hidden="true"])').first();
+
+    this.categorySelect     = this.uploadOffcanvas.locator('select').nth(0);           // Category *
+    this.documentTypeSelect = this.uploadOffcanvas.locator('select').nth(1);           // Document Type *
+    this.numberInput        = this.uploadOffcanvas.locator('input[type="text"]').first();  // Document Number
+    this.expiryInput        = this.uploadOffcanvas.locator('input[type="date"]').first();  // Expiry Date
+    this.fileInput          = this.uploadOffcanvas.locator('input[type="file"]').first();  // File (front) *
+    this.uploadBtn          = this.uploadOffcanvas.locator('button, a.btn')
+                                  .filter({ hasText: /^\s*Upload\s*$/i }).first();    // final submit — never clicked
   }
 
-  /** Option labels of the Document Type select. */
+  /** Open the "Upload Document" offcanvas and wait for its fields. */
+  async openUploadForm() {
+    const { expect } = require('@playwright/test');
+    await this.uploadLauncher.click();
+    await expect(this.uploadOffcanvas, 'the "Upload Document" form should open').toBeVisible({ timeout: 15000 });
+    await this.categorySelect.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+  }
+
+  /** Option labels of the Document Type select (inside the open offcanvas). */
   documentTypeOptions() { return this.documentTypeSelect.locator('option').allTextContents(); }
 
   /**

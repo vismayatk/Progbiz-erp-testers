@@ -23,8 +23,8 @@ class MyProbationPage extends BasePage {
   /** True when the documented empty state ("You are not currently on probation.") is showing. */
   hasNotOnProbation() { return this.containsText('You are not currently on probation.'); }
 
-  /** True when the "My Probation" panel title rendered (holds for either state). */
-  hasProbationPanel() { return this.containsText('My Probation'); }
+  /** True when the Probation panel rendered (redesigned build titles it "Probation"). */
+  hasProbationPanel() { return this.containsText('Probation'); }
 }
 
 module.exports = { MyProbationPage };

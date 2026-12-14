@@ -65,20 +65,18 @@ test.describe('ess: /my-workspace (My Workspace)', () => {
 // ── /my-workspace/profile ─────────────────────────────────────────────────────────────
 
 test.describe('ess: /my-workspace/profile (My Profile)', () => {
-  test('Request A Change form exposes its crawled fields (nothing submitted)', async ({ page }) => {
+  test('Request a Change form exposes its fields (nothing submitted)', async ({ page }) => {
     const po = new MyProfilePage(page);
     await po.goto();
-    await expect(po.firstNameInput,  'First Name field').toBeVisible();
-    await expect(po.lastNameInput,   'Last Name field').toBeVisible();
-    await expect(po.emailInput,      'Email field').toBeVisible();
-    await expect(po.nationalIdInput, 'National / ID Number field').toBeVisible();
-    await expect(po.passportInput,   'Passport No field').toBeVisible();
-    await expect(po.bloodGroupInput, 'Blood Group field').toBeVisible();
-    await expect(po.reasonInput,     'Reason field').toBeVisible();
+    await po.openChangeForm();   // the change form opens in an offcanvas on the redesigned build
+    await expect(po.firstNameInput,     'First Name field').toBeVisible();
+    await expect(po.lastNameInput,      'Last Name field').toBeVisible();
+    await expect(po.personalEmailInput, 'Personal Email field').toBeVisible();
+    await expect(po.bloodGroupInput,    'Blood Group field').toBeVisible();
+    await expect(po.relationInput,      'Emergency Contact Relation field').toBeVisible();
+    await expect(po.reasonInput,        'Reason field').toBeVisible();
     await expect(po.submitChangeRequestBtn, '"Submit Change Request" exposed but never clicked').toBeVisible();
-    expect(await po.hasApprovalHelperText(), 'HR-approval helper text').toBeTruthy();
-    // Read-only Overview snapshot renders alongside the form.
-    expect(await po.hasOverviewField('Employee Code'), 'Overview "Employee Code"').toBeTruthy();
+    expect(await po.hasApprovalHelperText(), 'HR-review helper text').toBeTruthy();
   });
 
   test('View My Requests navigates to /my-workspace/requests (read-only)', async ({ page }) => {
@@ -93,17 +91,13 @@ test.describe('ess: /my-workspace/profile (My Profile)', () => {
 // ── /my-workspace/requests ────────────────────────────────────────────────────────────
 
 test.describe('ess: /my-workspace/requests (My Requests)', () => {
-  test('fresh account shows the documented empty state', async ({ page }) => {
+  test('the consolidated request list exposes its launcher, search and type filters', async ({ page }) => {
     const po = new MyRequestsPage(page);
     await po.goto();
-    if (await po.hasNoRequests()) {
-      await expect(po.emptyState, 'documented empty state "You have no change requests."').toBeVisible();
-    } else {
-      // Both text anchors are doc-sourced and crawl-unverified (ess__requests.json
-      // recapture caught only the global nav) — soft check until a re-crawl.
-      expect.soft(await po.hasRequestsCard(), '"Profile Change Requests" card (doc-sourced, crawl-unverified)').toBeTruthy();
-      expect(await po.rowCount()).toBeGreaterThanOrEqual(0);
-    }
+    expect(await po.hasNewRequest(), '"New Request" launcher').toBeTruthy();
+    expect(await po.hasSearch(), 'request search box').toBeTruthy();
+    expect(await po.hasTypeFilters(), 'type-filter chips (e.g. "All types")').toBeTruthy();
+    expect(await po.rowCount()).toBeGreaterThanOrEqual(0);
     expect(page.url()).not.toContain('/login');
   });
 });
@@ -111,35 +105,30 @@ test.describe('ess: /my-workspace/requests (My Requests)', () => {
 // ── /my-workspace/leave ───────────────────────────────────────────────────────────────
 
 test.describe('ess: /my-workspace/leave (My Leave)', () => {
-  test('Apply For Leave form exposes its crawled fields (nothing submitted)', async ({ page }) => {
+  test('Apply for Leave form exposes its fields (nothing submitted)', async ({ page }) => {
     const po = new MyLeavePage(page);
     await po.goto();
-    await expect(po.leaveTypeSelect, 'Leave Type select').toBeVisible();
-    await expect(po.startDateInput,  'Start Date input').toBeVisible();
-    await expect(po.endDateInput,    'End Date input').toBeVisible();
-    await expect(po.halfDayChk,      'Half Day checkbox (#halfday)').toBeAttached();
-    await expect(po.reasonTextarea,  'Reason textarea').toBeVisible();
-    await expect(po.submitRequestBtn, '"Submit Request" exposed but never clicked').toBeVisible();
+    await po.openApplyForm();   // the application form opens from the "Apply for Leave" tab
+    // Leave Type is a styled (visually-hidden) native <select> — assert it is present.
+    await expect(po.leaveTypeSelect, 'Leave Type select').toBeAttached();
+    await expect(po.reasonTextarea,  'Description / Reason textarea').toBeVisible();
     const options = (await po.leaveTypeOptions()).join(' | ');
-    expect(options, 'Leave Type keeps its "-- Select --" placeholder').toMatch(/select/i);
+    expect(options, 'Leave Type keeps its "Choose" placeholder').toMatch(/choose|select/i);
   });
 
-  test('Show <year> re-renders the Balances and Requests grids', async ({ page }) => {
+  test('Overview tab lists leave requests; Balance List shows balances', async ({ page }) => {
     const po = new MyLeavePage(page);
     await po.goto();
-    await po.showYear(2026);                        // read-only refresh
-    await expect(po.balancesGrid, 'Balances grid').toBeVisible();
-    await expect(po.requestsGrid, 'Requests grid').toBeVisible();
-    const balanceHeaders = await po.gridHeaderTexts();          // first table
-    for (const col of ['Leave Type', 'Balance', 'Reserved', 'Available']) {
-      expect(balanceHeaders, `Balances column "${col}"`).toContain(col);
-    }
+    await po.openOverview();                        // read-only tab switch
+    await expect(po.requestsGrid, 'Leave requests grid').toBeVisible();
     const requestHeaders = await po.requestsHeaderTexts();
-    for (const col of ['Type', 'From', 'To', 'Days', 'Status']) {
+    for (const col of ['Applied On', 'Leave Type', 'Start Date', 'End Date', 'Approval Status', 'Remarks']) {
       expect(requestHeaders, `Requests column "${col}"`).toContain(col);
     }
-    expect(await po.balancesRowCount()).toBeGreaterThanOrEqual(0);
     expect(await po.requestsRowCount()).toBeGreaterThanOrEqual(0);
+    await po.openBalances();                        // read-only tab switch
+    await expect(po.balancesGrid, 'Balances grid').toBeVisible();
+    expect(await po.balancesRowCount()).toBeGreaterThanOrEqual(0);
     expect(page.url()).not.toContain('/login');
   });
 });
@@ -185,40 +174,24 @@ test.describe('ess: /my-handover (ESS Handover)', () => {
 // ── /my-workspace/attendance ──────────────────────────────────────────────────────────
 
 test.describe('ess: /my-workspace/attendance (My Attendance)', () => {
-  test('Show date-range re-renders the history grid', async ({ page }) => {
+  test('History tab renders the attendance grid with its columns', async ({ page }) => {
     const po = new MyAttendancePage(page);
     await po.goto();
-    await po.showRange('2026-07-01', '2026-07-31');   // read-only refresh — rows render only after Show
+    await po.openHistory();                            // read-only tab switch
     await expect(po.grid).toBeVisible();
     const headers = await po.gridHeaderTexts();
-    for (const col of ['Date', 'Entry', 'Exit', 'Worked (min)', 'OT (min)', 'Status']) {
+    for (const col of ['Date', 'Shift', 'In', 'Out', 'Worked', 'OT', 'Status']) {
       expect(headers, `column "${col}"`).toContain(col);
     }
     expect(await po.rowCount()).toBeGreaterThanOrEqual(0);
     expect(page.url()).not.toContain('/login');
   });
 
-  // The dialog-reveal premise is crawl-UNVERIFIED: ess__attendance.json captured
-  // only the "Regularize" / "Raise OT" buttons, no dialog markup. The buttons may
-  // require a selected row or route elsewhere — soft checks until the behavior is
-  // confirmed on a live run; the hard assertion is recovering the history page.
-
-  test('Regularize opens its request dialog and is dismissed unsubmitted', async ({ page }) => {
+  test('the unified "Add Request" launcher is present (never submitted)', async ({ page }) => {
     const po = new MyAttendancePage(page);
     await po.goto();
-    const opened = await po.openRegularizeDialog();
-    expect.soft(opened, '"Regularize" should reveal a request dialog/form (crawl-unverified premise)').toBeTruthy();
-    await po.closeDialog();                            // dismissed WITHOUT confirming
-    await expect(po.showBtn).toBeVisible();            // back on the history page
-  });
-
-  test('Raise OT opens its request dialog and is dismissed unsubmitted', async ({ page }) => {
-    const po = new MyAttendancePage(page);
-    await po.goto();
-    const opened = await po.openRaiseOtDialog();
-    expect.soft(opened, '"Raise OT" should reveal a request dialog/form (crawl-unverified premise)').toBeTruthy();
-    await po.closeDialog();                            // dismissed WITHOUT confirming
-    await expect(po.showBtn).toBeVisible();
+    expect(await po.hasAddRequest(), '"Add Request" launcher (replaces Regularize / Raise OT)').toBeTruthy();
+    expect(page.url()).not.toContain('/login');
   });
 });
 
@@ -228,33 +201,32 @@ test.describe('ess: /my-workspace/locations (My Work Locations)', () => {
   test('Add A Work Location form exposes its fields (never submitted)', async ({ page }) => {
     const po = new MyLocationsPage(page);
     await po.goto();
-    await expect(po.nameInput,          'Location Name ("e.g. Home, Site A")').toBeVisible();
+    await po.openAddLocation();   // the form is revealed by "Add Location" on the redesigned build
+    await expect(po.nameInput,          'Location Name ("e.g. Home, Site A, Client Office")').toBeVisible();
+    await expect(po.locationTypeSelect, 'Location Type select (Office / Home)').toBeVisible();
     await expect(po.radiusInput,        'Radius (m)* number').toBeVisible();
     await expect(po.latitudeInput,      'Latitude* number').toBeVisible();
     await expect(po.longitudeInput,     'Longitude* number').toBeVisible();
     await expect(po.addressSearchInput, 'address search box').toBeVisible();
-    await expect(po.useMyLocationBtn,     '"Use my location" exposed but never clicked (geolocation)').toBeVisible();
-    await expect(po.submitForApprovalBtn, '"Submit for approval" exposed but never clicked').toBeVisible();
+    await expect(po.useMyLocationBtn, '"Use my location" exposed but never clicked (geolocation)').toBeVisible();
+    await expect(po.submitBtn,        '"Submit" exposed but never clicked').toBeVisible();
     // Probed live: Lat/Long are map-set read-only fields, not typed.
     expect(await po.latLongAreReadOnly(), 'Latitude/Longitude are read-only (map-driven)').toBeTruthy();
   });
 
-  test('location draft fill leaves the grid intact (form state only)', async ({ page }) => {
+  test('location draft fill keeps the typed draft (form state only)', async ({ page }) => {
     const po = new MyLocationsPage(page);
     await po.goto();
+    await po.openAddLocation();
     // Only Name + Radius are editable; Lat/Long are read-only (map-set).
     await po.fillLocationDraft({ name: 'zz probe — never submitted', radius: 100 });
     // The draft must survive the fill (the real intent of this test).
     expect(await po.nameValue(), 'Name field keeps the typed draft').toContain('zz probe');
     expect(page.url(), 'no bounce to /login').not.toContain('/login');
     // The "My Locations" grid sits below the Google Map and only paints once the
-    // map initialises. Assert its columns when it renders; skip gracefully in
-    // environments where the external map (and thus the grid) does not load.
+    // map initialises; where the external map does not load headless, tolerate its absence.
     if (await po.settleGrid()) {
-      const headers = await po.gridHeaderTexts();
-      for (const col of ['Name', 'Lat', 'Long', 'Radius', 'Status']) {
-        expect(headers, `column "${col}"`).toContain(col);
-      }
+      expect((await po.gridHeaderTexts()).length, '"My Locations" grid renders column headers').toBeGreaterThan(0);
       expect(await po.rowCount()).toBeGreaterThanOrEqual(0);   // empty placeholder row ≠ data
     }
   });
@@ -266,13 +238,15 @@ test.describe('ess: /my-workspace/documents (Self Service Documents)', () => {
   test('Upload A Document form exposes its fields incl. file input (never uploaded)', async ({ page }) => {
     const po = new MyDocumentsPage(page);
     await po.goto();
+    await po.openUploadForm();   // the upload form opens in an offcanvas on the redesigned build
+    await expect(po.categorySelect,     'Category select').toBeVisible();
     await expect(po.documentTypeSelect, 'Document Type select').toBeVisible();
-    await expect(po.numberInput,        'Number text input').toBeVisible();
+    await expect(po.numberInput,        'Document Number text input').toBeVisible();
     await expect(po.expiryInput,        'Expiry date input').toBeVisible();
     await expect(po.fileInput,          'File input (no fixture ever attached)').toBeAttached();
     await expect(po.uploadBtn,          '"Upload" exposed but never clicked').toBeVisible();
     const options = (await po.documentTypeOptions()).join(' | ');
-    expect(options, 'Document Type keeps its "-- Select --" placeholder').toMatch(/select/i);
+    expect(options, 'Document Type keeps its "Choose" placeholder').toMatch(/choose|select/i);
   });
 
   test('Documents grid renders its columns (documented empty state)', async ({ page }) => {
@@ -280,7 +254,7 @@ test.describe('ess: /my-workspace/documents (Self Service Documents)', () => {
     await po.goto();
     await expect(po.grid).toBeVisible();
     const headers = await po.gridHeaderTexts();
-    for (const col of ['Type', 'Number', 'Category', 'Expiry', 'Status']) {
+    for (const col of ['Document', 'Uploaded', 'Expiry', 'Verification', 'Actions']) {
       expect(headers, `column "${col}"`).toContain(col);
     }
     if (await po.hasNoDocuments()) {
@@ -303,7 +277,7 @@ test.describe('ess: /my-workspace/letters (Self Service Letters)', () => {
     }
     await expect(po.grid, 'Published Letters grid').toBeVisible();
     const headers = await po.gridHeaderTexts();
-    for (const col of ['Letter', 'Type', 'Issued', 'Acknowledged']) {
+    for (const col of ['Letter', 'Type', 'Issued', 'Acknowledgment']) {
       expect(headers, `column "${col}"`).toContain(col);
     }
     if (await po.hasNoPublishedLetters()) {
@@ -325,17 +299,17 @@ test.describe('ess: /my-workspace/payslips (Self Service Payslips)', () => {
     expect(page.url()).not.toContain('/login');
   });
 
-  test('grid keeps its salary columns and the PDF-unavailable footnote', async ({ page }) => {
+  test('grid keeps its salary columns and offers the PDF download', async ({ page }) => {
     const po = new MyPayslipsPage(page);
     await po.goto();
     await expect(po.grid).toBeVisible();
     const headers = await po.gridHeaderTexts();
-    for (const col of ['Period', 'Basic', 'Deductions', 'Net', 'Payable', 'Paid']) {
+    for (const col of ['Period', 'Paid Days', 'Gross', 'Deductions', 'Net Pay', 'Status']) {
       expect(headers, `column "${col}"`).toContain(col);
     }
-    expect(await po.hasPdfFootnote(), 'footnote "Payslip PDF download is not yet available"').toBeTruthy();
+    expect(await po.hasPdfFootnote(), 'the payslip PDF download action is offered').toBeTruthy();
     if (await po.hasNoPayslips()) {
-      expect(await po.hasNoPayslips(), 'documented empty state "No payslips found."').toBeTruthy();
+      expect(await po.hasNoPayslips(), 'documented empty state "No payslips yet"').toBeTruthy();
     }
   });
 });

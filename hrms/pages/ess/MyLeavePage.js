@@ -3,67 +3,58 @@
 const { BasePage } = require('../BasePage');
 
 /**
- * /my-workspace/leave — "My Leave": the employee's leave hub. Three cards:
- * "Balances <year>" (grid: Leave Type | Balance | Reserved | Available, empty
- * state "No balances."), "My Leave Requests <year>" (grid: Type | From | To |
- * Days | Status, empty state "No leave requests.") and the "Apply For Leave"
- * form (crawled input order: year number, leave-type select "-- Select --",
- * Start Date, End Date, #halfday checkbox, Reason textarea).
- * "Submit Request" creates a real leave request (surfaces on
- * /leave-request-list / /leave-approval) — exposed but NEVER clicked by tests.
- * "Show" is a read-only year refresh and safe.
+ * /my-workspace/leave — "My Leave": the employee's leave hub.
+ *
+ * Redesigned build (re-synced 2026-12): a tabbed hub — "Apply for Leave",
+ * "Overview", "Holidays", "Comp-Off", "Balance List", "Policy", "Policy History",
+ * "Request Revert". "Apply for Leave" opens the application form (Leave Type*
+ * select + a Description* textarea #remarks; the date/half-day fields reveal
+ * after a leave type is chosen). The "Overview" tab lists leave requests
+ * (Sl.No | Applied On | Leave Type | Start Date | End Date | Approval Status |
+ * Remarks | Action); "Balance List" holds the balances grid. "Submit Request"
+ * creates a real leave request — exposed but NEVER clicked by tests.
  */
 class MyLeavePage extends BasePage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
     super(page, 'my-workspace/leave');
 
-    // ── "Balances <year>" refresh ──────────────────────────────────────────
-    this.yearInput = this.main.locator('input[type="number"]').first();
-    this.showBtn   = this.button('Show');                          // read-only refresh — safe
+    // ── tabs / launchers ───────────────────────────────────────────────────
+    this.applyTab      = this.button('Apply for Leave');
+    this.overviewTab   = this.button('Overview');
+    this.balanceTab    = this.button('Balance List');
 
-    // ── "Apply For Leave" form (crawled input order) ───────────────────────
-    this.leaveTypeSelect  = this.main.locator('select').first();   // "-- Select --"
-    this.startDateInput   = this.main.locator('input[type="date"]').nth(0);
-    this.endDateInput     = this.main.locator('input[type="date"]').nth(1);
-    this.halfDayChk       = page.locator('#halfday');              // stable crawled id
-    this.reasonTextarea   = this.main.locator('textarea').first();
-    this.submitRequestBtn = this.button('Submit Request');         // final submit — never clicked by tests
+    // ── "Apply for Leave" form ─────────────────────────────────────────────
+    this.leaveTypeSelect  = this.main.locator('select').first();           // "Choose" placeholder
+    this.reasonTextarea   = this.main.locator('#remarks, textarea').first();
+    this.submitRequestBtn = this.buttonContaining('Submit');               // final submit — never clicked
 
-    // ── the two grids (BasePage.grid == balances, the first table) ─────────
-    this.balancesGrid     = this.main.locator('table').nth(0);
-    this.requestsGrid     = this.main.locator('table').nth(1);
+    // the two grids (first table on the active tab)
+    this.requestsGrid     = this.main.locator('table').first();
+    this.balancesGrid     = this.main.locator('table').first();
   }
 
-  /** Refresh the Balances/Requests cards for a year via "Show" (read-only). */
-  async showYear(year) {
-    await this.yearInput.fill(String(year));
-    await this.showBtn.click();
-    await this.waitReady();
+  /** Open the "Apply for Leave" form and wait for its Leave Type select. */
+  async openApplyForm() {
+    if (await this.applyTab.count()) await this.applyTab.click().catch(() => {});
+    await this.leaveTypeSelect.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+    await this.page.waitForTimeout(400);
+  }
+
+  /** Switch to the "Overview" tab (leave-requests grid) — read-only. */
+  async openOverview() {
+    if (await this.overviewTab.count()) { await this.overviewTab.click().catch(() => {}); await this.waitReady(); }
+  }
+
+  /** Switch to the "Balance List" tab (balances grid) — read-only. */
+  async openBalances() {
+    if (await this.balanceTab.count()) { await this.balanceTab.click().catch(() => {}); await this.waitReady(); }
   }
 
   /** Option labels of the Leave Type select. */
   leaveTypeOptions() { return this.leaveTypeSelect.locator('option').allTextContents(); }
 
-  /**
-   * Draft a leave application WITHOUT submitting — form state only.
-   * "Submit Request" is never clicked here. Dates are ISO yyyy-mm-dd.
-   */
-  async fillLeaveDraft({ start, end, halfDay = false, reason } = {}) {
-    if (start) await this.startDateInput.fill(start);
-    if (end)   await this.endDateInput.fill(end);
-    if (halfDay) await this.halfDayChk.check().catch(() => {});
-    if (reason !== undefined) await this.reasonTextarea.fill(reason);
-    await this.page.waitForTimeout(200);
-  }
-
-  /** True when the balances empty state ("No balances.") is showing. */
-  hasNoBalances() { return this.containsText('No balances.'); }
-
-  /** True when the requests empty state ("No leave requests.") is showing. */
-  hasNoLeaveRequests() { return this.containsText('No leave requests.'); }
-
-  /** Header texts of the "My Leave Requests" grid (the second table). */
+  /** Header texts of the currently-shown grid. */
   async requestsHeaderTexts() {
     const cells = this.requestsGrid.locator('thead th, thead td');
     const n = await cells.count();
@@ -72,11 +63,8 @@ class MyLeavePage extends BasePage {
     return out.filter(Boolean);
   }
 
-  /** Balances row count (the empty state renders as a single message row). */
-  balancesRowCount() { return this.balancesGrid.locator('tbody tr').count(); }
-
-  /** Requests row count (the empty state renders as a single message row). */
   requestsRowCount() { return this.requestsGrid.locator('tbody tr').count(); }
+  balancesRowCount() { return this.balancesGrid.locator('tbody tr').count(); }
 }
 
 module.exports = { MyLeavePage };

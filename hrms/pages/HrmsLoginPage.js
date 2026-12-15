@@ -44,19 +44,28 @@ class HrmsLoginPage {
     }
     console.log(`\n  🔐 HrmsLoginPage: logging in "${username}" @ "${company}"`);
     let lastErr;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 4; attempt++) {
       try {
         // The HRMS app downloads ~10 MB before it draws the form: usually ~5 s, but
         // at slow moments 40 s+ (seen 2026-10-10). Wait generously, and treat a
         // redirect away from /login as success — a slow earlier attempt may have
         // signed in after all, and /login then never shows the form again.
         await this.page.goto(`${this.baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-        // (each branch settles to a value, so the losing one can't fail later unhandled)
-        const state = await Promise.race([
-          this.companyInput.waitFor({ state: 'visible', timeout: 120000 }).then(() => 'form', () => null),
-          this.page.waitForURL((u) => !/\/login/i.test(String(u)), { timeout: 120000 }).then(() => 'signed-in', () => null),
+        // Wait for the form (or an already-signed-in redirect). If the JS bundle stalled mid-download
+        // the shell renders but the form never does — a single hard reload re-fetches it, which clears
+        // most "form never appeared" stalls without burning a whole fresh attempt. (each branch settles
+        // to a value, so the losing one can't fail later unhandled)
+        const waitForForm = (ms) => Promise.race([
+          this.companyInput.waitFor({ state: 'visible', timeout: ms }).then(() => 'form', () => null),
+          this.page.waitForURL((u) => !/\/login/i.test(String(u)), { timeout: ms }).then(() => 'signed-in', () => null),
         ]);
-        if (!state) throw new Error('HRMS login form did not appear within 120 s');
+        let state = await waitForForm(70000);
+        if (!state) {
+          console.log('  ↻ login form still blank after 70 s — hard-reloading once');
+          await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {});
+          state = await waitForForm(70000);
+        }
+        if (!state) throw new Error('HRMS login form did not appear within 140 s (incl. one reload)');
         if (state === 'signed-in') {
           console.log(`  ✅ Already signed in — URL: ${this.page.url()}`);
           return;

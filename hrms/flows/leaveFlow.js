@@ -123,8 +123,15 @@ async function applyOnBehalf(page, code, day, typeName = 'Casual Leave') {
     await page.waitForTimeout(400);
   }
   expect(said, 'the app should confirm the leave was applied and approved').toMatch(/balance is updated|applied for .* and approved/i);
-  const after = await availableDays(page, code, typeRe);
-  expect(after, `${typeName} available should drop from ${before} to ${before - 1}`).toBe(before - 1);
+  // The server can commit the decrement a beat after the confirm toast — poll the fresh read a few
+  // times before asserting, so a commit lag is not read as a missing decrement. If it never drops,
+  // the assertion still fails and correctly surfaces a real balance defect.
+  let after = await availableDays(page, code, typeRe);
+  for (let i = 0; i < 4 && after !== before - 1; i++) {
+    await page.waitForTimeout(3000);
+    after = await availableDays(page, code, typeRe);
+  }
+  expect(after, `${typeName} available should drop from ${before} to ${before - 1} after the approved on-behalf leave`).toBe(before - 1);
   return { day, before, after };
 }
 

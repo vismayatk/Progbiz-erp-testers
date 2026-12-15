@@ -1072,6 +1072,11 @@ module.exports = {
     await fk.saveAndConfirm(fk.saveButton(form, /assign|save|submit/i), { name: 'Assign holiday', successRe: /success|saved|created|added|assigned/i });
     // The Main Branch row shows its first holidays and folds the rest into "+N more" (tooltip lists them).
     await page.goto(`${BASE}/holiday-assignment-list`, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    // Wait for the list to actually populate before asserting the row — on a slow/degraded tenant the
+    // table can take well over 30 s to render, which is what fails the Main Branch check (the row is
+    // present, just not drawn yet). Settle on the table first, then look for the row.
+    await expect(page.locator('table tbody tr').first(), 'the holiday-assignment list should render its rows').toBeVisible({ timeout: 45000 });
     const row = page.locator('table tbody tr').filter({ hasText: 'Main Branch' }).first();
     await expect(row, 'the Main Branch holiday assignment row is listed').toBeVisible({ timeout: 30000 });
     const shown = await row.innerText();
@@ -1178,20 +1183,34 @@ module.exports = {
     const fk = new FormKit(page);
     const t = need('ticket', 'Support Tickets');
     const needle = t.code || t.subject;
-    const openManage = async () => {
+    // The admin grid's own search — NOT the sidebar "Search menu" box (the first Search input on the
+    // page), which filters the nav, not the tickets. Scope to a non-menu search; fall back to none.
+    const gridSearch = () => page.locator('input[placeholder*="Search" i]:not([placeholder*="menu" i])').first();
+    const openAdmin = async () => {
       await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
-      const search = page.locator('input[placeholder*="Search" i]').first();
-      if (await waitVisible(search, 15000)) await search.fill(needle);
+      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+      await expect(page.locator('table tbody tr').first(), 'the admin ticket grid should render').toBeVisible({ timeout: 45000 });
+      const s = gridSearch();
+      if (await waitVisible(s, 3000)) await s.fill(needle).catch(() => {});
+    };
+    const openManage = async () => {
+      await openAdmin();
       const row = page.locator('table tbody tr').filter({ hasText: needle }).first();
       await expect(row, `the admin list shows ${needle}`).toBeVisible({ timeout: 30000 });
       await row.locator('button, a').filter({ hasText: /Manage/i }).first().click();
       await expect(page, 'the ticket Manage view opens').toHaveURL(/\/helpdesk\/admin\/ticket\//, { timeout: 20000 });
     };
+    // The grid can lag a status change by a few seconds (and much longer on a degraded tenant) — reload
+    // the admin list a few times until the ticket row shows the expected status before failing.
     const statusIs = async re => {
-      await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
-      const search = page.locator('input[placeholder*="Search" i]').first();
-      if (await waitVisible(search, 15000)) await search.fill(needle);
-      await expect(page.locator('table tbody tr').filter({ hasText: needle }).first(), `ticket ${needle} shows ${re}`).toContainText(re, { timeout: 30000 });
+      const row = () => page.locator('table tbody tr').filter({ hasText: needle }).first();
+      for (let i = 0; i < 4; i++) {
+        await openAdmin();
+        try {
+          await expect(row(), `ticket ${needle} shows ${re}`).toContainText(re, { timeout: i < 3 ? 20000 : 30000 });
+          return;
+        } catch (e) { if (i === 3) throw e; await page.waitForTimeout(2000); }
+      }
     };
 
     await openManage();

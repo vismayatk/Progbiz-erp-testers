@@ -51,26 +51,37 @@ class HrmsLoginPage {
         // redirect away from /login as success — a slow earlier attempt may have
         // signed in after all, and /login then never shows the form again.
         await this.page.goto(`${this.baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-        // Wait for the form (or an already-signed-in redirect). If the JS bundle stalled mid-download
-        // the shell renders but the form never does — a single hard reload re-fetches it, which clears
-        // most "form never appeared" stalls without burning a whole fresh attempt. (each branch settles
-        // to a value, so the losing one can't fail later unhandled)
+        // Wait for the form (or an already-signed-in redirect). The build has TWO login states:
+        //   1. company step — #companycode visible first, then username/password appear;
+        //   2. company remembered — company shows as a "PB · pbhrms · Change" card with #companycode
+        //      HIDDEN, and #signin-username / #signin-password are visible directly.
+        // So the form is ready when EITHER the company field OR the username field is visible. (Only
+        // waiting on #companycode wrongly declared a perfectly rendered step-2 form "blank".) If the
+        // ~10 MB bundle genuinely stalls, one hard reload re-fetches it. (each branch settles to a
+        // value, so the losing one can't fail later unhandled)
         const waitForForm = (ms) => Promise.race([
           this.companyInput.waitFor({ state: 'visible', timeout: ms }).then(() => 'form', () => null),
+          this.usernameInput.waitFor({ state: 'visible', timeout: ms }).then(() => 'form', () => null),
           this.page.waitForURL((u) => !/\/login/i.test(String(u)), { timeout: ms }).then(() => 'signed-in', () => null),
         ]);
-        let state = await waitForForm(70000);
-        if (!state) {
-          console.log('  ↻ login form still blank after 70 s — hard-reloading once');
+        let state = await waitForForm(45000);
+        for (let r = 0; !state && r < 2; r++) {
+          console.log(`  ↻ login form not visible — hard-reload ${r + 1}/2`);
           await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {});
-          state = await waitForForm(70000);
+          state = await waitForForm(45000);
         }
-        if (!state) throw new Error('HRMS login form did not appear within 140 s (incl. one reload)');
+        if (!state) throw new Error('HRMS login form did not appear within ~135 s (incl. 2 reloads)');
         if (state === 'signed-in') {
           console.log(`  ✅ Already signed in — URL: ${this.page.url()}`);
           return;
         }
-        await this.companyInput.fill(company);
+        // Company step only when the company field is actually shown; when the build remembers the
+        // company it collapses to a card and the field is hidden — filling it would hang. (The suite
+        // is single-tenant pbhrms, so a remembered company is always the right one.)
+        if (await this.companyInput.isVisible().catch(() => false)) {
+          await this.companyInput.fill(company);
+        }
+        await this.usernameInput.waitFor({ state: 'visible', timeout: 30000 });
         await this.usernameInput.fill(username);
         await this.passwordInput.fill(password);
         await this.submitBtn.click();

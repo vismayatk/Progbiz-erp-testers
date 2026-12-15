@@ -17,6 +17,14 @@ const { expect } = require('@playwright/test');
 const { HrmsLoginPage } = require('../pages/HrmsLoginPage');
 
 const { VIEWPORT, VIDEO_SIZE } = require('../fixtures/window');   // headed: fills a maximized window
+const BASE = process.env.HRMS_BASE_URL || 'https://hrms-test.progbiz.in';
+
+// Per-process cache of a signed-in employee's storageState, keyed by username. The run employee logs
+// in several times in one run (apply leave, verify approval, upload a document, …); each fresh SPA
+// login is slow and the step most likely to flake on a loaded tenant. Caching the session after the
+// FIRST successful login lets later withUser() calls for the same user skip the login entirely —
+// turning 3 fragile logins into 1. A reused session that has since expired falls back to a fresh login.
+const sessionCache = new Map();
 
 /**
  * Open a fresh context (no admin cookies) and sign in as `username` / `password`.
@@ -43,17 +51,32 @@ async function withUser(browser, testInfo, creds, fn) {
   const who = creds.username;
   const keepAll = process.env.HRMS_EVIDENCE === 'all';
   let failed = false;
-  // Open the window BEFORE signing in, so a sign-in failure (e.g. the login page not loading) is
-  // still caught on screenshot + recording.
+  // Reuse a cached session for this employee when we have one — the context starts already signed in,
+  // so no slow SPA login is needed. Open the window BEFORE signing in, so a sign-in failure (e.g. the
+  // login page not loading) is still caught on screenshot + recording.
+  const cached = sessionCache.get(who);
   const context = await browser.newContext({
     viewport: VIEWPORT,
+    ...(cached ? { storageState: cached } : {}),
     recordVideo: { dir: testInfo.outputPath('.recordings-tmp'), size: VIDEO_SIZE },
   });
   const page = await context.newPage();
   try {
     const company = process.env.HRMS_COMPANY_CODE || process.env.COMPANY_CODE;
-    await new HrmsLoginPage(page).login(company, creds.username, creds.password);
-    await expect(page, `${who} should be signed in (left the login page)`).not.toHaveURL(/\/login/i);
+    let signedIn = false;
+    if (cached) {
+      // Validate the reused session: land on home; if it bounced to /login the session expired.
+      await page.goto(`${BASE}/home`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      signedIn = !/\/login/i.test(page.url());
+      if (!signedIn) { sessionCache.delete(who); console.log(`  ↻ cached session for ${who} expired — logging in fresh`); }
+      else console.log(`  ⤷ reusing cached session for ${who} (no re-login)`);
+    }
+    if (!signedIn) {
+      await new HrmsLoginPage(page).login(company, creds.username, creds.password);
+      await expect(page, `${who} should be signed in (left the login page)`).not.toHaveURL(/\/login/i);
+      sessionCache.set(who, await context.storageState());   // cache for later withUser() calls this run
+    }
     return await fn(page);
   } catch (e) {
     failed = true;

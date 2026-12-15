@@ -111,23 +111,38 @@ async function applyOnBehalf(page, code, day, typeName = 'Casual Leave') {
   const applyBtn = page.locator('button, a.btn').filter({ hasText: /Apply and Approve/i }).first();
   await expect(applyBtn, `"Apply and Approve" should enable once valid — if it stays disabled, ${typeName} has no available balance for this employee`).toBeEnabled({ timeout: 15000 });
   await applyBtn.click();
-  // SweetAlert: confirm, then the result — fail loudly on a refusal.
-  let said = '';
-  const deadline = Date.now() + 25000;
+  // A SweetAlert CONFIRMATION appears first — "Apply and Approve? … Balance after: 0. The leave is
+  // approved at once and the balance is updated. [Yes, Apply and Approve] [Cancel]" — and MUST be
+  // confirmed for the leave to submit. Its PROMPT text already contains "the balance is updated", so
+  // the old loop (which checked the success phrase BEFORE clicking confirm) matched the prompt, broke
+  // immediately, and never clicked "Yes, Apply and Approve" — the leave silently never submitted while
+  // the test believed it had (verified 2026-12-15). Click the confirm FIRST, then wait for the DISTINCT
+  // result toast ("Leave applied for <name> and approved — their balance is updated").
+  // Confirm the dialog by clicking "Yes, Apply and Approve" whenever it is visible — a single click can
+  // land mid-fade-in and be swallowed by SweetAlert, so RE-CLICK it each loop until the dialog is gone.
+  // NEVER treat dialog text as success: the prompt itself contains "balance is updated", so the only
+  // trustworthy proof is the balance drop asserted below (verified 2026-12-15). A refusal still throws.
+  await expect(page.locator('.swal2-confirm')
+    .or(page.getByRole('button', { name: /Yes,?\s*Apply and Approve/i })).first(),
+    'the "Apply and Approve?" confirmation should appear').toBeVisible({ timeout: 15000 });
+  const resultRe = /Leave applied for .+ and approved|their balance is updated/i;   // result toast, not the prompt
+  let said = '', confirmed = false;
+  const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
-    said = (await page.locator('.swal2-popup, .toast, .toast-body, [role="alert"]').allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ');
-    if (/balance is updated|applied for .* and approved/i.test(said)) break;
-    if (/conflict|overlap|insufficient|exceed|not enough/i.test(said)) throw new Error(`"Apply and Approve" was refused: "${said}"`);
     const ok = page.locator('.swal2-confirm');
-    if (await ok.isVisible().catch(() => false)) await ok.click().catch(() => {});
+    if (await ok.isVisible().catch(() => false)) { await ok.click().catch(() => {}); confirmed = true; }
+    said = (await page.locator('.swal2-popup, .toast, .toast-body, [role="alert"]').allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ');
+    if (/conflict|overlap|insufficient|exceed|not enough/i.test(said)) throw new Error(`"Apply and Approve" was refused: "${said}"`);
+    if (resultRe.test(said)) break;   // result toast seen — nice-to-have; the balance drop below is the real gate
     await page.waitForTimeout(400);
   }
-  expect(said, 'the app should confirm the leave was applied and approved').toMatch(/balance is updated|applied for .* and approved/i);
-  // The server can commit the decrement a beat after the confirm toast — poll the fresh read a few
-  // times before asserting, so a commit lag is not read as a missing decrement. If it never drops,
-  // the assertion still fails and correctly surfaces a real balance defect.
+  expect(confirmed, 'the "Apply and Approve?" confirmation dialog should have appeared and been confirmed').toBe(true);
+  // The REAL proof the leave applied+approved: its balance drops by 1 on a fresh server read. Poll up to
+  // ~45 s (the commit lags the dialog, and much more on a loaded tenant). Each availableDays() re-opens
+  // the page (~several s), ~8-10 reads. If it never drops, this fails and surfaces a real balance defect.
   let after = await availableDays(page, code, typeRe);
-  for (let i = 0; i < 4 && after !== before - 1; i++) {
+  const deadlineBal = Date.now() + 45000;
+  while (after !== before - 1 && Date.now() < deadlineBal) {
     await page.waitForTimeout(3000);
     after = await availableDays(page, code, typeRe);
   }
@@ -252,9 +267,15 @@ async function findPendingRequest(page, firstName, reason) {
       await expect(dlg, 'the leave details open').toBeVisible({ timeout: 10000 });
       await page.waitForTimeout(1000);
       const details = (await dlg.innerText()).replace(/\s+/g, ' ');
-      await dlg.locator('button').filter({ hasText: /^\s*(Close|Cancel|×)\s*$/ }).first().click().catch(() => page.keyboard.press('Escape'));
-      await expect(dlg, 'the leave details close').toBeHidden({ timeout: 10000 });
-      if (details.includes(reason)) { target = i; return true; }
+      const matched = details.includes(reason);   // decide BEFORE closing — the close must never gate the match
+      // Close best-effort: the modal's close is an icon (.btn-close, no "Close" text), so the old
+      // text-only button match missed it and the hard toBeHidden() assertion then threw and failed the
+      // whole poll — even though the right request had been found. Try several closers, then move on.
+      await dlg.locator('.btn-close, [data-bs-dismiss="modal"], [aria-label="Close" i]')
+        .or(dlg.locator('button').filter({ hasText: /^\s*(Close|Cancel|×|✕)\s*$/ })).first()
+        .click({ timeout: 4000 }).catch(() => page.keyboard.press('Escape').catch(() => {}));
+      await dlg.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+      if (matched) { target = i; return true; }
     }
     return false;
   }, { timeout: 90000, intervals: [10000], message: `Leave Approval should list ${firstName}'s request "${reason}"` }).toBe(true);

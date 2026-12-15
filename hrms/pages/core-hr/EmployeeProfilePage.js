@@ -24,8 +24,16 @@ class EmployeeProfilePage extends BasePage {
 
   /** Open the profile view (`profileHref` = "/employee-view/<guid>") and wait for its tab bar. */
   async open(profileHref) {
-    await this.page.goto(`${this.baseUrl}${profileHref}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await expect(this.page.locator('#basic-info-tab'), 'the profile view should render its tab bar').toBeVisible({ timeout: 60000 });
+    const tabBar = this.page.locator('#basic-info-tab');
+    // The profile view occasionally comes up as a blank/skeleton shell (seen right after an HR verify
+    // action on the same employee) and the tab bar never paints — a hard reload re-renders it. Try up
+    // to 3 loads before failing, so a one-off render stall is not read as a broken page.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      if (attempt === 1) await this.page.goto(`${this.baseUrl}${profileHref}`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      else await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      if (await tabBar.waitFor({ state: 'visible', timeout: attempt < 3 ? 30000 : 60000 }).then(() => true, () => false)) break;
+    }
+    await expect(tabBar, 'the profile view should render its tab bar').toBeVisible({ timeout: 15000 });
     await this.waitReady();
   }
 

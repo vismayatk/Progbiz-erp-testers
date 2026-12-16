@@ -476,12 +476,20 @@ async function copyPreboardingLink(page, rec) {
   await page.waitForTimeout(1500);
   const row = page.locator('table tbody tr').filter({ hasText: rec.candidateEmail }).first();
   await expect(row, `the offer-acceptance row for ${rec.candidateEmail}`).toBeVisible({ timeout: 25000 });
-  const more = row.locator('button, a').filter({ hasText: /More actions/i })
-    .or(row.locator('[aria-label*="More actions" i], [title*="More actions" i]'))
-    .or(row.locator('button').filter({ has: page.locator('i.fa-ellipsis-v, i.bi-three-dots, i.bi-three-dots-vertical') })).first();
-  if (await more.count()) { await more.click().catch(() => {}); await page.waitForTimeout(700); }
-  const copy = page.locator('.dropdown-menu.show a, .dropdown-menu.show button, button, a')
+  await row.scrollIntoViewIfNeeded().catch(() => {});
+  // The row's actions hide behind a "More actions" dropdown toggle (ri-more-2-fill icon,
+  // title "More actions", .dropdown-toggle). Its items — Copy Pre-boarding Link / Upload Acceptance
+  // Proof / Not Joined — are in the DOM but HIDDEN until the menu opens, so the match MUST be scoped to
+  // the open .dropdown-menu.show (an unscoped match hits the always-present hidden item and never goes
+  // visible). A single toggle click can be swallowed, so open with retries.
+  const toggle = row.locator('[title="More actions" i], button.dropdown-toggle').first();
+  const copy = page.locator('.dropdown-menu.show').locator('a, button')
     .filter({ hasText: /Copy Pre-?boarding Link/i }).first();
+  for (let i = 0; i < 3 && !(await copy.isVisible().catch(() => false)); i++) {
+    await toggle.click().catch(() => {});
+    await page.locator('.dropdown-menu.show').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
   await expect(copy, '"Copy Pre-boarding Link" (shown while the invite is valid)').toBeVisible({ timeout: 12000 });
   await copy.click();
   await page.waitForTimeout(1000);

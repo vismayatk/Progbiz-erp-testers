@@ -25,6 +25,30 @@ async function waitVisible(locator, timeout = 5000) {
   return locator.waitFor({ state: 'visible', timeout }).then(() => true).catch(() => false);
 }
 
+/**
+ * Wait for the HRMS SPA's full-screen loading overlay to clear before interacting.
+ *
+ * On a route load the Blazor shell shows a full-viewport overlay `<div id="loader"
+ * class="d-block d-flex">` (a spinning graphic); when the page is ready the overlay is
+ * removed/hidden. It is identified by its **id**, so the class-based `[class*="loader"]`
+ * / `[class*="spinner"]` selectors elsewhere MISS it and never wait for it — the root
+ * cause of intermittent "heading empty / row not found / tab never appeared" failures
+ * where a screenshot shows only the purple spinner.
+ *
+ * The tenant intermittently STALLS this overlay for far longer than a normal load (and,
+ * rarely, indefinitely). So: wait for `#loader` to hide; if it is still up after the
+ * wait the SPA hung mid-load — reload once to recover, then wait again (best-effort —
+ * never throws, so callers keep their own assertion as the real gate).
+ */
+async function waitAppReady(page, timeout = 45000) {
+  const overlay = page.locator('#loader:visible').first();
+  const gone = async t => overlay.waitFor({ state: 'hidden', timeout: t }).then(() => true).catch(() => false);
+  if (await gone(timeout)) return;
+  await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  await gone(timeout);
+}
+
 class FormKit {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) { this.page = page; }
@@ -44,6 +68,7 @@ class FormKit {
     for (let attempt = 1; attempt <= tries; attempt++) {
       await this.page.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {});
       await this.page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+      await waitAppReady(this.page);   // clear the full-screen #loader overlay (reloads once if it hung)
       await this.page.waitForTimeout(settle);
       if (/\/login/i.test(this.page.url())) { await this.page.waitForTimeout(2000); continue; }  // auth lapse → retry
       if (!ready) return;
@@ -285,4 +310,4 @@ class FormKit {
   }
 }
 
-module.exports = { FormKit, waitVisible };
+module.exports = { FormKit, waitVisible, waitAppReady };

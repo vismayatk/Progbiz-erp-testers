@@ -25,13 +25,18 @@ class EmployeeProfilePage extends BasePage {
   /** Open the profile view (`profileHref` = "/employee-view/<guid>") and wait for its tab bar. */
   async open(profileHref) {
     const tabBar = this.page.locator('#basic-info-tab');
-    // The profile view occasionally comes up as a blank/skeleton shell (seen right after an HR verify
-    // action on the same employee) and the tab bar never paints — a hard reload re-renders it. Try up
-    // to 3 loads before failing, so a one-off render stall is not read as a broken page.
+    // The employee-view body loads behind a spinner and usually paints in ~5-10 s, occasionally slower.
+    // WAIT for it properly: settle the network, let the loading spinner clear, then wait (patiently on
+    // the first load — a reload would cancel a load that was about to finish) for the tab bar. Only
+    // hard-reload as a fallback if it is still blank, since the page can come up as a skeleton shell
+    // (seen right after an HR verify action on the same employee) whose tab bar never paints.
+    const spinner = this.page.locator('.spinner-border, .spinner-grow, [class*="spinner" i], [class*="loader" i]').first();
     for (let attempt = 1; attempt <= 3; attempt++) {
       if (attempt === 1) await this.page.goto(`${this.baseUrl}${profileHref}`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
       else await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
-      if (await tabBar.waitFor({ state: 'visible', timeout: attempt < 3 ? 30000 : 60000 }).then(() => true, () => false)) break;
+      await this.page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+      await spinner.waitFor({ state: 'hidden', timeout: 45000 }).catch(() => {});   // best-effort: let the loader clear
+      if (await tabBar.waitFor({ state: 'visible', timeout: attempt === 1 ? 60000 : 45000 }).then(() => true, () => false)) break;
     }
     await expect(tabBar, 'the profile view should render its tab bar').toBeVisible({ timeout: 15000 });
     await this.waitReady();

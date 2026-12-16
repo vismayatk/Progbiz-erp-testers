@@ -12,6 +12,7 @@
  * Returns a short summary (heading, tables, rows) for the run log.
  */
 const { expect } = require('@playwright/test');
+const { waitAppReady } = require('../pages/FormKit');
 
 const BASE = process.env.HRMS_BASE_URL || 'https://hrms-test.progbiz.in';
 
@@ -68,7 +69,10 @@ async function checkPage(page, entry) {
   expect(page.url(), `${entry.label}: should not be bounced to the login page`).not.toMatch(/\/login(\?|$)/i);
   await expect(page.getByText(/Sorry, there's nothing at this address/i), `${entry.label}: the route should exist`).toHaveCount(0);
 
-  // 3. Finished loading — "Loading…" text and spinner graphics gone (some lists show only a spinner).
+  // 3. Finished loading — the SPA's full-screen overlay `<div id="loader">` clears (identified by id,
+  //    so the class selectors below miss it; reloads once if it hung), then "Loading…" text and any
+  //    class-based spinner graphics clear too.
+  await waitAppReady(page);
   await expect(page.getByText(/^\s*Loading(\s+\w+)?\s*(\.{3}|…)?\s*$/i).first(), `${entry.label}: the page should finish loading`)
     .toBeHidden({ timeout: 45000 });
   await expect(page.locator('.spinner-border:visible, .spinner-grow:visible, [class*="spinner" i]:visible, [class*="loader" i]:visible').first(),

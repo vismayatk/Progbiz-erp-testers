@@ -18,7 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const { expect } = require('@playwright/test');
-const { FormKit, waitVisible } = require('../pages/FormKit');
+const { FormKit, waitVisible, waitAppReady } = require('../pages/FormKit');
 const { EmployeesPage } = require('../pages/core-hr/EmployeesPage');
 const { WorkerDirectoryPage } = require('../pages/core-hr/WorkerDirectoryPage');
 const { MyDocumentsPage } = require('../pages/ess/MyDocumentsPage');
@@ -53,17 +53,26 @@ const remember = fields => {
 const need = (key, by) => { const v = state()[key]; expect(v, `"${key}" should have been set earlier in the run by ${by}`).toBeTruthy(); return v; };
 const log = m => console.log(`     ↳ ${m}`);
 
-/** One fresh load of `route`, then wait (no repeated reloads) until `text` shows in a VISIBLE element. */
+/** Fresh-load `route` and wait until `text` shows in a VISIBLE element, clearing the #loader overlay
+ *  and reloading once if the list's data rows are still skeleton-loading. */
 async function expectListed(page, route, text, what) {
+  const row = () => page.getByText(text, { exact: false }).filter({ visible: true }).first();
   await page.goto(`${BASE}/${route}`, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
-  await expect(page.getByText(text, { exact: false }).filter({ visible: true }).first(),
-    `${what} should be listed after a fresh load`).toBeVisible({ timeout: 30000 });
+  await waitAppReady(page);                       // clear the #loader overlay before reading the list
+  if (await waitVisible(row(), 30000)) return;
+  // The list's own data rows can still be skeleton-loading past the overlay on a degraded run — one
+  // fresh reload, then the real assertion.
+  await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+  await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+  await waitAppReady(page);
+  await expect(row(), `${what} should be listed after a fresh load`).toBeVisible({ timeout: 30000 });
 }
 
 /** Assessments → the assignment's "Submissions & evaluation" → the candidate's row. */
 async function openSubmission(page, title, candidateName) {
   await page.goto(`${BASE}/assessment-list`, { waitUntil: 'domcontentloaded' });
+  await waitAppReady(page);
   const row = page.locator('table tbody tr').filter({ hasText: title }).first();
   await expect(row, `assignment "${title}" is listed`).toBeVisible({ timeout: 30000 });
   await row.locator('[title*="Submissions"]').click();
@@ -764,6 +773,7 @@ module.exports = {
     await modal().locator('button').filter({ hasText: /^\s*Save\s*$/ }).first().click();
     await expect(modal(), 'the form closes on save').toBeHidden({ timeout: 20000 });
     await page.goto(`${BASE}/assessment-list`, { waitUntil: 'domcontentloaded' });
+    await waitAppReady(page);
     const row = () => page.locator('table tbody tr').filter({ hasText: title }).first();
     await expect(row(), `assignment "${title}" is listed`).toBeVisible({ timeout: 30000 });
     log(`take-home assignment "${title}" created (rating 1–5 stars, due in 3 days)`);
@@ -784,6 +794,7 @@ module.exports = {
     if (await waitVisible(ok, 4000)) await ok.click();
     await expect(page.locator('.modal.show').filter({ hasText: 'selected' }), 'the Send dialog closes').toHaveCount(0, { timeout: 20000 });
     await page.goto(`${BASE}/assessment-list`, { waitUntil: 'domcontentloaded' });
+    await waitAppReady(page);
     await expect(row(), 'the assignment shows 1 assigned').toContainText(/1 assigned/, { timeout: 30000 });
     log(`assignment sent to ${rec.candidateName} (${rec.candidateEmail}) on ${rec.openingCode}`);
 
@@ -799,6 +810,7 @@ module.exports = {
     // it is attached to the interview on Interview Schedules.
     const card = tagged('Software Tester — Technical Round');
     await page.goto(`${BASE}/assessment-list`, { waitUntil: 'domcontentloaded' });
+    await waitAppReady(page);   // the #loader overlay can stall this reload — the Scorecards tab won't exist until it clears
     await page.locator('a, button, [role="tab"]').filter({ hasText: /Interview Scorecards/ }).first().click();
     await page.locator('a, button').filter({ hasText: /^\s*New Scorecard\s*$/ }).first().click();
     await expect(modal(), 'the New Scorecard form opens').toBeVisible({ timeout: 15000 });
@@ -815,6 +827,7 @@ module.exports = {
     await modal().locator('button').filter({ hasText: /^\s*Save\s*$/ }).first().click();
     await expect(modal(), 'the scorecard form closes on save').toBeHidden({ timeout: 20000 });
     await page.goto(`${BASE}/assessment-list`, { waitUntil: 'domcontentloaded' });
+    await waitAppReady(page);   // the #loader overlay can stall this reload — the Scorecards tab won't exist until it clears
     await page.locator('a, button, [role="tab"]').filter({ hasText: /Interview Scorecards/ }).first().click();
     await expect(page.locator('table tbody tr').filter({ hasText: card }).first(), `scorecard "${card}" is listed with 2 criteria`)
       .toContainText(/2 criteria/, { timeout: 30000 });
@@ -1185,8 +1198,17 @@ module.exports = {
     await fk.setCascade(form.locator('#category'), '', 'Category', { index: 1 });
     await fk.setSelect(form.locator('#priority'), 'Medium', 'Priority');
     await fk.saveAndConfirm(fk.saveButton(form), { name: 'Submit ticket', successRe: /success|submitted|created|raised|added/i });
+    // Record THIS run's ticket by subject as soon as the submit succeeds — before the list check. If
+    // the my-tickets list then stalls on the #loader overlay, ticketLifecycle still acts on this run's
+    // ticket (needle = subject) instead of silently falling back to a stale ticket from a prior run.
+    remember({ ticket: { subject, code: '' } });
     await page.goto(`${BASE}/ess/helpdesk/my-tickets`, { waitUntil: 'domcontentloaded' });
+    await waitAppReady(page);                       // clear the #loader overlay before reading the list
     const row = page.locator('table tbody tr, .ticket-card, [class*="ticket" i]').filter({ hasText: subject }).first();
+    if (!(await waitVisible(row, 30000))) {          // list rows still skeleton-loading on a degraded run → one reload
+      await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      await waitAppReady(page);
+    }
     await expect(row, 'My Support Tickets lists the new ticket').toBeVisible({ timeout: 30000 });
     const code = ((await row.innerText()).match(/TKT-\d{6}-\d{3}/) || [])[0] || '';
     remember({ ticket: { subject, code } });
@@ -1203,6 +1225,7 @@ module.exports = {
     const openAdmin = async () => {
       await page.goto(`${BASE}/ess/helpdesk/admin`, { waitUntil: 'domcontentloaded' });
       await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+      await waitAppReady(page);                      // clear the #loader overlay before reading the grid
       await expect(page.locator('table tbody tr').first(), 'the admin ticket grid should render').toBeVisible({ timeout: 45000 });
       const s = gridSearch();
       if (await waitVisible(s, 3000)) await s.fill(needle).catch(() => {});
@@ -1213,6 +1236,7 @@ module.exports = {
       await expect(row, `the admin list shows ${needle}`).toBeVisible({ timeout: 30000 });
       await row.locator('button, a').filter({ hasText: /Manage/i }).first().click();
       await expect(page, 'the ticket Manage view opens').toHaveURL(/\/helpdesk\/admin\/ticket\//, { timeout: 20000 });
+      await waitAppReady(page);                      // the Manage view loads behind the #loader overlay
     };
     // The grid can lag a status change by a few seconds (and much longer on a degraded tenant) — reload
     // the admin list a few times until the ticket row shows the expected status before failing.
@@ -1240,6 +1264,11 @@ module.exports = {
     await fk.setInput(page.locator('#note'), note, 'Internal Note');
     await page.locator('button').filter({ hasText: /^\s*Add Note\s*$/i }).first().click();
     await page.goto(ticketUrl, { waitUntil: 'domcontentloaded' });
+    await waitAppReady(page);                         // the reloaded ticket page loads behind the #loader overlay
+    if (!(await waitVisible(page.getByText(note).first(), 30000))) {   // still painting on a degraded run → one reload
+      await page.goto(ticketUrl, { waitUntil: 'domcontentloaded' }).catch(() => {});
+      await waitAppReady(page);
+    }
     await expect(page.getByText(note).first(), 'the internal note is on the ticket').toBeVisible({ timeout: 30000 });
     log('internal note added');
 

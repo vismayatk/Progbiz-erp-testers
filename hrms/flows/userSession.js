@@ -15,6 +15,7 @@
 const fs = require('fs');
 const { expect } = require('@playwright/test');
 const { HrmsLoginPage } = require('../pages/HrmsLoginPage');
+const { waitAppReady } = require('../pages/FormKit');
 
 const { VIEWPORT, VIDEO_SIZE } = require('../fixtures/window');   // headed: fills a maximized window
 const BASE = process.env.HRMS_BASE_URL || 'https://hrms-test.progbiz.in';
@@ -61,6 +62,10 @@ async function withUser(browser, testInfo, creds, fn) {
     recordVideo: { dir: testInfo.outputPath('.recordings-tmp'), size: VIDEO_SIZE },
   });
   const page = await context.newPage();
+  // Same global #loader-overlay guard as the main run: every navigation on this second-actor page waits
+  // for the full-screen overlay to clear (reloading once if it stalled) before the approver interacts.
+  const _goto = page.goto.bind(page);
+  page.goto = async (url, opts) => { const res = await _goto(url, opts); await waitAppReady(page); return res; };
   try {
     const company = process.env.HRMS_COMPANY_CODE || process.env.COMPANY_CODE;
     let signedIn = false;

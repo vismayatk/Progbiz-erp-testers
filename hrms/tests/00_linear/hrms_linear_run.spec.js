@@ -25,6 +25,7 @@ const { test, expect } = require('@playwright/test');
 const pages = require('../../data/hrmsPages');
 const { checkPage, assertNoBlocker } = require('../../flows/pageCheck');
 const actions = require('../../flows/linearActions');
+const { waitAppReady } = require('../../pages/FormKit');
 const { VIEWPORT, VIDEO_SIZE } = require('../../fixtures/window');
 
 const READONLY = !!process.env.HRMS_LINEAR_READONLY;
@@ -46,6 +47,20 @@ test('HRMS linear run — every page in sidebar order, one tab', async ({ browse
     recordVideo: { dir: SESSIONS, size: VIDEO_SIZE },
   });
   const page = await context.newPage();
+
+  // Global #loader-overlay guard. The Blazor shell paints a full-screen `<div id="loader">` on each
+  // route load; on a long run the tenant intermittently STALLS it, so a step can read the page while it
+  // is still covered — the recurring "empty heading / row not listed / control never appeared" flakes,
+  // each run hitting a different handful of steps. Wrap page.goto so EVERY navigation (in checkPage and
+  // in every action) waits for the overlay to clear — reloading once if it hung — before the test
+  // interacts. Best-effort: waitAppReady never throws, so each step's own assertion stays the real gate.
+  const _goto = page.goto.bind(page);
+  page.goto = async (url, opts) => {
+    const res = await _goto(url, opts);
+    await waitAppReady(page);
+    return res;
+  };
+
   const results = [];
 
   try {

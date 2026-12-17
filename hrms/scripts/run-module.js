@@ -45,10 +45,31 @@ if (p.section) env.HRMS_SECTION = p.section;
 if (!env.HRMS_EVIDENCE) env.HRMS_EVIDENCE = 'all';
 
 const hasWorkers = extra.some(a => a.startsWith('--workers'));
-const args = ['playwright', 'test', '-c', 'hrms/playwright.config.js', ...specPaths,
-  ...(hasWorkers ? [] : ['--workers=1']), ...extra];
+const workerArgs = hasWorkers ? [] : ['--workers=1'];
+const run = (paths) => {
+  const args = ['playwright', 'test', '-c', 'hrms/playwright.config.js', ...paths, ...workerArgs, ...extra];
+  console.log(`  npx ${args.join(' ')}\n`);
+  const r = spawnSync('npx', args, { stdio: 'inherit', env, shell: true });
+  return r.status === null ? 1 : r.status;
+};
+
+// ISOLATED aggregate (e.g. `all`): run EACH spec path as its own Playwright process so global-setup
+// re-authenticates per module. A single shared login saved at t=0 expires mid-run (~2 h) and every
+// later module bounces to /login — see modulePresets `all.isolate`. One module's crash can't take
+// the rest down, and we print a combined per-module tally at the end.
+if (p.isolate && specPaths.length > 1) {
+  console.log(`\n▶ hrms module "${mod}" — ISOLATED per-module run (fresh login each): ${specPaths.length} modules`);
+  const results = [];
+  for (const sp of specPaths) {
+    console.log(`\n▶ [${mod}] ${sp}`);
+    results.push({ sp, status: run([sp]) });
+  }
+  const failed = results.filter(r => r.status !== 0);
+  console.log(`\n=== hrms:${mod} per-module summary (${results.length - failed.length}/${results.length} modules clean) ===`);
+  for (const r of results) console.log(`  ${r.status === 0 ? '✅' : '❌'} ${r.sp}${r.status === 0 ? '' : ` (exit ${r.status})`}`);
+  if (failed.length) console.log(`\n  ⚠ ${failed.length} module(s) had failures — see each module's evidence report above.`);
+  process.exit(failed.length ? 1 : 0);
+}
 
 console.log(`\n▶ hrms module "${mod}"${p.section ? ` — section "${p.section}"` : ` — ${specPaths.join(' ')}`}`);
-console.log(`  npx ${args.join(' ')}\n`);
-const r = spawnSync('npx', args, { stdio: 'inherit', env, shell: true });
-process.exit(r.status === null ? 1 : r.status);
+process.exit(run(specPaths));

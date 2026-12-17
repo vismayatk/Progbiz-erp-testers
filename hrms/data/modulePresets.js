@@ -52,7 +52,12 @@ module.exports = {
   // sweep (page-health + action/button reachability). (Legacy generic specs — 00_smoke/all_pages,
   // 03_attendance, 06_attendance, 04_leave, 03_onboarding — are intentionally excluded: superseded
   // by the sweep and the newer per-module suites above.)
-  all:           { spec: [
+  // isolate: true → the runner executes each spec path as its OWN Playwright invocation, so
+  // global-setup re-authenticates (fresh admin token) at the start of every module. Without this
+  // the whole 5+ hour aggregate shares ONE login saved at t=0; it expires after ~2 h and every
+  // later module bounces to /login (mass false failures). Per-module invocation bounds session age
+  // to a single module (none exceeds the token lifetime) and isolates a crashing module.
+  all:           { isolate: true, spec: [
     'hrms/tests/00_linear',
     'hrms/tests/01_core_hr',
     'hrms/tests/02_recruitment',
